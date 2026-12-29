@@ -1,0 +1,4009 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="подарок любимке на нг" />
+  <title>подарок любимке на нг</title>
+  <style>
+    /* Базовые сбросы и тёплая розово-кремовая палитра (#FFF7F8 / #FFE6EC / #FF6B9D / #3A252B) */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+      background-color: #FFF7F8;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      color: #3A252B;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Полноэкранный адаптивный холст */
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      cursor: pointer;
+    }
+
+    #game-canvas.grabbing {
+      cursor: grabbing;
+    }
+
+    /* Верхняя панель статуса с учётом safe-area в Safari */
+    .top-hud {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px 12px;
+      width: calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+      max-width: 960px;
+      padding: 10px 16px;
+      border-radius: 24px;
+      background: rgba(255, 247, 248, 0.92);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 107, 157, 0.34);
+      box-shadow: 0 10px 28px rgba(58, 37, 43, 0.1);
+      pointer-events: none;
+    }
+
+    .hud-title {
+      margin: 0;
+      font-size: clamp(14px, 2.2vw, 17px);
+      font-weight: 700;
+      color: #3A252B;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .status-badge {
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: clamp(12px, 1.9vw, 13px);
+      font-weight: 700;
+      background: #FFE6EC;
+      border: 1px solid rgba(255, 107, 157, 0.42);
+      color: #3A252B;
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+    }
+
+    .status-badge.active {
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      border-color: #FF6B9D;
+      color: #FFF7F8;
+      box-shadow: 0 6px 18px rgba(255, 107, 157, 0.32);
+    }
+
+    .status-badge.intense {
+      background: linear-gradient(135deg, #f04c87, #ff7aa6);
+      border-color: #FF6B9D;
+      color: #FFF7F8;
+      box-shadow: 0 6px 20px rgba(255, 107, 157, 0.38);
+    }
+
+    /* Кнопка повторного открытия открытки на верхней панели */
+    .reopen-gift-btn {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1.5px solid rgba(255, 107, 157, 0.48);
+      background: #FFF7F8;
+      color: #3A252B;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .reopen-gift-btn:hover {
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      color: #FFF7F8;
+      box-shadow: 0 4px 12px rgba(255, 107, 157, 0.28);
+    }
+
+    .reopen-gift-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Короткое уведомление */
+    .toast {
+      position: fixed;
+      top: calc(74px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 30;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #FFF7F8;
+      background: rgba(58, 37, 43, 0.9);
+      border: 1px solid rgba(255, 230, 236, 0.45);
+      box-shadow: 0 10px 22px rgba(58, 37, 43, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Аварийный баннер при ошибке отрисовки */
+    .error-banner {
+      display: none;
+      position: fixed;
+      top: calc(122px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: calc(100% - 32px);
+      max-width: 620px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: #FFE6EC;
+      border: 1.5px solid #FF6B9D;
+      color: #3A252B;
+      font-size: 13px;
+      line-height: 1.45;
+      box-shadow: 0 12px 28px rgba(58, 37, 43, 0.16);
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    /* Сворачиваемая нижняя панель управления с учётом safe-area в Safari */
+    .control-panel {
+      position: fixed;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+      max-width: 960px;
+      border-radius: 26px;
+      background: rgba(255, 247, 248, 0.93);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border: 1.5px solid rgba(255, 107, 157, 0.35);
+      box-shadow: 0 14px 36px rgba(58, 37, 43, 0.13);
+      overflow: hidden;
+      transition: width 0.24s ease, border-radius 0.24s ease, box-shadow 0.24s ease;
+    }
+
+    .control-panel.collapsed {
+      width: auto;
+      min-width: 224px;
+      border-radius: 999px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: rgba(255, 230, 236, 0.65);
+      border-bottom: 1px solid rgba(255, 107, 157, 0.24);
+      transition: padding 0.22s ease, border-color 0.22s ease;
+    }
+
+    .control-panel.collapsed .panel-header {
+      border-bottom-color: transparent;
+      padding: 7px 12px;
+    }
+
+    .panel-caption {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #3A252B;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .toggle-panel-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1.5px solid rgba(255, 107, 157, 0.42);
+      background: #FFF7F8;
+      color: #3A252B;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .toggle-panel-btn:hover {
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      color: #FFF7F8;
+      box-shadow: 0 4px 12px rgba(255, 107, 157, 0.28);
+    }
+
+    .toggle-panel-btn:active {
+      transform: scale(0.95);
+    }
+
+    .panel-content {
+      max-height: 620px;
+      opacity: 1;
+      padding: 11px 16px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: max-height 0.28s ease, opacity 0.2s ease, padding 0.25s ease;
+    }
+
+    .control-panel.collapsed .panel-content {
+      max-height: 0;
+      opacity: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      pointer-events: none;
+    }
+
+    .top-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mode-switch-group {
+      display: inline-flex;
+      background: #FFE6EC;
+      border: 1.5px solid rgba(255, 107, 157, 0.36);
+      border-radius: 16px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #3A252B;
+      border-radius: 13px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+    }
+
+    .mode-btn:active {
+      transform: scale(0.96);
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      color: #FFF7F8;
+      box-shadow: 0 4px 12px rgba(255, 107, 157, 0.28);
+    }
+
+    .actions-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      transition: opacity 0.2s ease;
+    }
+
+    .actions-group.disabled-mode {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .action-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1.5px solid rgba(255, 107, 157, 0.38);
+      background: #FFF7F8;
+      color: #3A252B;
+      border-radius: 14px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .action-btn:hover {
+      background: #FFE6EC;
+      border-color: #FF6B9D;
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    .action-btn.active {
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      border-color: #FF6B9D;
+      color: #FFF7F8;
+      box-shadow: 0 5px 14px rgba(255, 107, 157, 0.32);
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .sliders-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .action-btn,
+      .mode-btn {
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+    }
+
+    .slider-card {
+      background: #FFF7F8;
+      border: 1px solid rgba(255, 107, 157, 0.3);
+      border-radius: 16px;
+      padding: 8px 13px;
+    }
+
+    .slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+    }
+
+    .slider-title {
+      font-weight: 700;
+      color: #3A252B;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slider-val {
+      font-weight: 700;
+      color: #FF6B9D;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"].rose-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: #FFE6EC;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].rose-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      border: 2.5px solid #FFF7F8;
+      box-shadow: 0 3px 10px rgba(255, 107, 157, 0.42);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    input[type="range"].rose-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.13);
+    }
+
+    input[type="range"].rose-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      border: 2.5px solid #FFF7F8;
+      box-shadow: 0 3px 10px rgba(255, 107, 157, 0.42);
+      cursor: pointer;
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: rgba(58, 37, 43, 0.78);
+    }
+
+    .reset-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1.5px solid rgba(255, 107, 157, 0.4);
+      background: #FFE6EC;
+      color: #3A252B;
+      border-radius: 14px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .reset-btn:hover {
+      background: linear-gradient(135deg, #FF6B9D, #f25289);
+      color: #FFF7F8;
+      box-shadow: 0 6px 16px rgba(255, 107, 157, 0.3);
+    }
+
+    .reset-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Новогодний экран приветствия / «подарочная лента» */
+    .gift-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        calc(20px + env(safe-area-inset-top, 0px))
+        calc(20px + env(safe-area-inset-right, 0px))
+        calc(20px + env(safe-area-inset-bottom, 0px))
+        calc(20px + env(safe-area-inset-left, 0px));
+      background:
+        radial-gradient(circle at 50% 35%, rgba(255, 107, 157, 0.24), rgba(255, 247, 248, 0.88) 62%, rgba(255, 230, 236, 0.95));
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.52s ease;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .gift-overlay.hidden-overlay {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .gift-sparkles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .gift-sparkle {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FFF7F8 0%, #FF6B9D 70%, transparent 100%);
+      opacity: 0.65;
+      animation: giftFloat var(--dur, 5.5s) ease-in-out var(--delay, 0s) infinite alternate;
+    }
+
+    @keyframes giftFloat {
+      0% {
+        transform: translate3d(0, 0, 0) scale(0.88);
+        opacity: 0.35;
+      }
+      50% {
+        opacity: 0.78;
+      }
+      100% {
+        transform: translate3d(var(--dx, 10px), var(--dy, -16px), 0) scale(1.12);
+        opacity: 0.45;
+      }
+    }
+
+    .ribbon-horizontal,
+    .ribbon-vertical {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease;
+      box-shadow: 0 8px 24px rgba(58, 37, 43, 0.14);
+    }
+
+    .ribbon-horizontal {
+      left: -8%;
+      right: -8%;
+      top: 50%;
+      height: 44px;
+      margin-top: -22px;
+      background: linear-gradient(180deg, #ff8ab3 0%, #FF6B9D 48%, #dc4379 100%);
+      border-top: 2px solid rgba(255, 247, 248, 0.75);
+      border-bottom: 2px solid rgba(58, 37, 43, 0.16);
+    }
+
+    .ribbon-vertical {
+      top: -8%;
+      bottom: -8%;
+      left: 50%;
+      width: 44px;
+      margin-left: -22px;
+      background: linear-gradient(90deg, #ff8ab3 0%, #FF6B9D 48%, #dc4379 100%);
+      border-left: 2px solid rgba(255, 247, 248, 0.72);
+      border-right: 2px solid rgba(58, 37, 43, 0.16);
+    }
+
+    .gift-overlay.opening .ribbon-horizontal {
+      transform: translateY(-28vh) scaleY(0.75);
+      opacity: 0;
+    }
+
+    .gift-overlay.opening .ribbon-vertical {
+      transform: scaleX(0.35) scaleY(1.18);
+      opacity: 0;
+    }
+
+    .gift-card-stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translateY(0) scale(1);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.46s ease;
+    }
+
+    .gift-overlay.opening .gift-card-stage {
+      transform: translateY(-22px) scale(0.92);
+      opacity: 0;
+    }
+
+    .gift-bow {
+      position: relative;
+      z-index: 3;
+      width: 112px;
+      height: 56px;
+      margin-bottom: -18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 8px 16px rgba(58, 37, 43, 0.16));
+      animation: bowPulse 3.2s ease-in-out infinite;
+    }
+
+    @keyframes bowPulse {
+      0%, 100% {
+        transform: scale(1) rotate(0deg);
+      }
+      50% {
+        transform: scale(1.04) rotate(-1.5deg);
+      }
+    }
+
+    .bow-loop {
+      position: absolute;
+      width: 46px;
+      height: 34px;
+      border-radius: 50% 50% 24% 50%;
+      background: linear-gradient(135deg, #ff96bb 0%, #FF6B9D 58%, #d84378 100%);
+      border: 2.5px solid #3A252B;
+      top: 8px;
+    }
+
+    .bow-loop.left {
+      left: 8px;
+      transform: rotate(-18deg);
+      border-radius: 50% 50% 50% 24%;
+    }
+
+    .bow-loop.right {
+      right: 8px;
+      transform: rotate(18deg) scaleX(-1);
+    }
+
+    .bow-tail {
+      position: absolute;
+      bottom: 2px;
+      width: 16px;
+      height: 24px;
+      background: linear-gradient(180deg, #FF6B9D, #cf3a70);
+      border: 2px solid #3A252B;
+      border-radius: 4px 4px 10px 10px;
+      z-index: -1;
+    }
+
+    .bow-tail.left {
+      left: 36px;
+      transform: rotate(22deg);
+    }
+
+    .bow-tail.right {
+      right: 36px;
+      transform: rotate(-22deg);
+    }
+
+    .bow-knot {
+      position: relative;
+      z-index: 2;
+      width: 24px;
+      height: 22px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #FFF7F8, #FFE6EC 55%, #FF6B9D 100%);
+      border: 2.5px solid #3A252B;
+      margin-top: 6px;
+    }
+
+    .gift-card {
+      width: 100%;
+      padding: 28px 24px 24px;
+      border-radius: 28px;
+      background: linear-gradient(165deg, rgba(255, 247, 248, 0.98) 0%, rgba(255, 230, 236, 0.96) 100%);
+      border: 2px solid rgba(255, 107, 157, 0.52);
+      box-shadow:
+        0 20px 46px rgba(58, 37, 43, 0.16),
+        inset 0 1px 0 rgba(255, 247, 248, 0.95);
+      text-align: center;
+    }
+
+    .gift-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #3A252B;
+      background: #FFF7F8;
+      border: 1px solid rgba(255, 107, 157, 0.42);
+      margin-bottom: 12px;
+    }
+
+    .gift-heading {
+      margin: 0 0 10px;
+      font-size: clamp(20px, 4vw, 26px);
+      line-height: 1.25;
+      font-weight: 800;
+      color: #3A252B;
+    }
+
+    .gift-message {
+      margin: 0 0 20px;
+      font-size: clamp(14px, 2.5vw, 15.5px);
+      line-height: 1.58;
+      font-weight: 500;
+      color: rgba(58, 37, 43, 0.9);
+    }
+
+    .open-gift-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      max-width: 280px;
+      padding: 13px 22px;
+      border-radius: 18px;
+      border: 2px solid #3A252B;
+      background: linear-gradient(135deg, #FF6B9D 0%, #f04e87 100%);
+      color: #FFF7F8;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 10px 24px rgba(255, 107, 157, 0.42);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .open-gift-btn:hover {
+      transform: translateY(-2px) scale(1.015);
+      box-shadow: 0 14px 28px rgba(255, 107, 157, 0.5);
+      filter: brightness(1.03);
+    }
+
+    .open-gift-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .open-gift-btn:focus-visible,
+    .reopen-gift-btn:focus-visible,
+    .toggle-panel-btn:focus-visible,
+    .mode-btn:focus-visible,
+    .action-btn:focus-visible,
+    .reset-btn:focus-visible {
+      outline: 2.5px solid #FF6B9D;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Главный интерактивный холст -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Новогодний экран приветствия / «подарочная лента» -->
+  <div id="gift-overlay" class="gift-overlay" role="dialog" aria-modal="true" aria-labelledby="gift-heading">
+    <div id="gift-sparkles" class="gift-sparkles" aria-hidden="true"></div>
+    <div class="ribbon-horizontal" aria-hidden="true"></div>
+    <div class="ribbon-vertical" aria-hidden="true"></div>
+
+    <div class="gift-card-stage">
+      <div class="gift-bow" aria-hidden="true">
+        <span class="bow-loop left"></span>
+        <span class="bow-loop right"></span>
+        <span class="bow-tail left"></span>
+        <span class="bow-tail right"></span>
+        <span class="bow-knot"></span>
+      </div>
+
+      <div class="gift-card">
+        <div class="gift-tag">
+          <span>❄️</span>
+          <span>С Новым годом, любимая</span>
+        </div>
+        <h2 id="gift-heading" class="gift-heading">Новогодний сюрприз для тебя</h2>
+        <p class="gift-message">
+          Пусть этот год принесёт тебе столько же тепла, нежности и улыбок, сколько ты даришь мне каждый день. Развязывай ленточку — внутри тебя уже ждут наши уютные моменты и сердечки!
+        </p>
+        <button id="open-gift-btn" type="button" class="open-gift-btn">
+          <span>🎁</span>
+          <span>Открыть подарок</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Верхняя панель статуса -->
+  <header class="top-hud">
+    <h1 class="hud-title">
+      <span>🎄</span>
+      <span>подарок любимке на нг</span>
+    </h1>
+    <div id="status-badge" class="status-badge">💞 Сближение: 0%</div>
+    <button id="reopen-gift-btn" type="button" class="reopen-gift-btn" title="Открыть поздравительную открытку">
+      <span>🎀</span>
+      <span>Открытка</span>
+    </button>
+  </header>
+
+  <!-- Короткое всплывающее уведомление -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Баннер аварийного перехвата ошибок отрисовки -->
+  <div id="error-banner" class="error-banner" role="alert"></div>
+
+  <!-- Сворачиваемая нижняя панель управления -->
+  <section id="control-panel" class="control-panel" aria-label="Панель управления">
+    <div class="panel-header">
+      <span class="panel-caption">
+        <span>✨</span>
+        <span>Управление</span>
+      </span>
+      <button id="toggle-panel-btn" type="button" class="toggle-panel-btn" aria-expanded="true" aria-controls="panel-content">
+        <span id="toggle-panel-icon">▾</span>
+        <span id="toggle-panel-label">Свернуть</span>
+      </button>
+    </div>
+
+    <div id="panel-content" class="panel-content">
+      <div class="top-controls-row">
+        <div class="mode-switch-group" role="group" aria-label="Главный режим игры">
+          <button type="button" class="mode-btn active" data-mode="closeness">
+            <span>💞</span><span>Сближение</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="squish">
+            <span>🤏</span><span>Жамкать лица</span>
+          </button>
+        </div>
+
+        <div id="actions-group" class="actions-group" role="group" aria-label="Действия при сближении">
+          <button type="button" class="action-btn active" data-action="kiss">
+            <span>💋</span><span>Поцелуй</span>
+          </button>
+          <button type="button" class="action-btn" data-action="frenchKiss">
+            <span>🔥</span><span>Французский поцелуй</span>
+          </button>
+          <button type="button" class="action-btn" data-action="headPat">
+            <span>🤍</span><span>Поглаживание по голове</span>
+          </button>
+        </div>
+
+        <button id="decor-toggle-btn" type="button" class="action-btn active" aria-pressed="true" title="Включить или выключить гирлянду и снег">
+          <span>❄️🎄</span><span>Декор</span>
+        </button>
+
+        <button id="reset-btn" type="button" class="reset-btn">
+          <span>🔄</span><span>Сбросить</span>
+        </button>
+      </div>
+
+      <div class="sliders-grid">
+        <div class="slider-card">
+          <div class="slider-header">
+            <label for="closeness-slider" class="slider-title">💞 Сближение</label>
+            <span id="closeness-val" class="slider-val">0%</span>
+          </div>
+          <input id="closeness-slider" class="rose-slider" type="range" min="0" max="100" step="1" value="0" />
+        </div>
+
+        <div class="slider-card">
+          <div class="slider-header">
+            <label for="hearts-slider" class="slider-title">💖 Количество сердец</label>
+            <span id="hearts-val" class="slider-val">40</span>
+          </div>
+          <input id="hearts-slider" class="rose-slider" type="range" min="0" max="120" step="1" value="40" />
+        </div>
+
+        <div class="slider-card">
+          <div class="slider-header">
+            <label for="speed-slider" class="slider-title">✨ Скорость сердец</label>
+            <span id="speed-val" class="slider-val">1.5x</span>
+          </div>
+          <input id="speed-slider" class="rose-slider" type="range" min="0.4" max="5.0" step="0.1" value="1.5" />
+        </div>
+      </div>
+
+      <div class="footer-row">
+        <span id="hint-text" class="hint-text">Нажмите или удерживайте холст для сближения (0%–100%), включайте действия по отдельности или вместе</span>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * Полностью автономный однофайловый HTML5 Canvas симулятор «подарок любимке на нг»:
+     * - Экран приветствия-открытка с подарочной лентой, поздравлением, кнопкой «Открыть подарок»,
+     *   приветственным залпом сердечек и кнопкой повторного открытия открытки.
+     * - Режим «Сближение»: удержание/клик по холсту или слайдер сближают персонажей (порог 75%),
+     *   запускают поцелуй, французский поцелуй и поочерёдные поглаживания по голове с плавным
+     *   кроссфейдом руки и мягкой передачей цели.
+     * - Режим «Жамкать лица»: свободное перетаскивание мышью и касаниями с удержанием в пределах
+     *   экрана, быстрый тап/клик, упругая деформация squash-and-stretch, смещение щёк и черт лица
+     *   с инерцией, взаимодействие при сближении/столкновениях и реплики рядом и на расстоянии.
+     * - Зелёная новогодняя кофта у парня в `drawBoy` и розовый новогодний свитер у девушки в `drawGirl`.
+     * - Плавное появление и исчезновение (fade-in и fade-out) речевых облачков, частицы сердечек
+     *   и звёздочек, настройка их количества и скорости, кнопка сброса и переключатель «❄️🎄 Декор».
+     * - Адаптация под Safari (100dvh, env(safe-area-inset-*), visualViewport, orientationchange,
+     *   touchstart / touchmove / touchend / touchcancel и защита от ошибок рендера).
+     */
+    (function () {
+      'use strict';
+
+      /**
+       * Кубическая плавная интерполяция easeInOut для мягких переходов.
+       */
+      function easeInOutCubic(t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        return clamped < 0.5
+          ? 4 * clamped * clamped * clamped
+          : 1 - Math.pow(-2 * clamped + 2, 3) * 0.5;
+      }
+
+      /**
+       * Кросс-браузерное рисование скруглённого прямоугольника на Canvas 2D
+       * (совместимо со старыми и новыми версиями Safari без roundRect).
+       */
+      function drawRoundedRectPath(context, x, y, w, h, rad) {
+        const radius = Math.max(0, Math.min(rad, Math.abs(w) * 0.5, Math.abs(h) * 0.5));
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.lineTo(x + w - radius, y);
+        context.quadraticCurveTo(x + w, y, x + w, y + radius);
+        context.lineTo(x + w, y + h - radius);
+        context.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        context.lineTo(x + radius, y + h);
+        context.quadraticCurveTo(x, y + h, x, y + h - radius);
+        context.lineTo(x, y + radius);
+        context.quadraticCurveTo(x, y, x + radius, y);
+        context.closePath();
+      }
+
+      /**
+       * Инициализирует симулятор, элементы управления, физику и защищённый цикл отрисовки.
+       */
+      function initGame() {
+        try {
+          const canvas = document.getElementById('game-canvas');
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          const statusBadge = document.getElementById('status-badge');
+          const toastEl = document.getElementById('toast');
+          const errorBannerEl = document.getElementById('error-banner');
+          const controlPanelEl = document.getElementById('control-panel');
+          const togglePanelBtn = document.getElementById('toggle-panel-btn');
+          const togglePanelIcon = document.getElementById('toggle-panel-icon');
+          const togglePanelLabel = document.getElementById('toggle-panel-label');
+          const giftOverlayEl = document.getElementById('gift-overlay');
+          const giftSparklesEl = document.getElementById('gift-sparkles');
+          const openGiftBtn = document.getElementById('open-gift-btn');
+          const reopenGiftBtn = document.getElementById('reopen-gift-btn');
+          const modeButtons = Array.from(document.querySelectorAll('.mode-btn[data-mode]'));
+          const actionsGroupEl = document.getElementById('actions-group');
+          const actionButtons = Array.from(document.querySelectorAll('.action-btn[data-action]'));
+          const decorToggleBtn = document.getElementById('decor-toggle-btn');
+          const closenessSlider = document.getElementById('closeness-slider');
+          const closenessVal = document.getElementById('closeness-val');
+          const heartsSlider = document.getElementById('hearts-slider');
+          const heartsVal = document.getElementById('hearts-val');
+          const speedSlider = document.getElementById('speed-slider');
+          const speedVal = document.getElementById('speed-val');
+          const resetBtn = document.getElementById('reset-btn');
+          const hintTextEl = document.getElementById('hint-text');
+
+          const CLOSENESS_THRESHOLD = 75;
+          const HEART_COLORS = ['#FF6B9D', '#ff85b0', '#f05288', '#ffa3c3', '#ff5c94', '#e84a80'];
+
+          // Строго заданные реплики для каждого действия и состояния
+          const BOY_KISS_PHRASES = ['люблю', 'м.'];
+          const GIRL_KISS_PHRASES = ['люблю', 'гх.'];
+
+          const BOY_FRENCH_PHRASES = ['мгх.', 'мм.'];
+          const GIRL_FRENCH_PHRASES = ['агх.!', 'мг.'];
+
+          const BOY_PAT_PHRASES = ['мурр..', 'только твой.'];
+          const GIRL_PAT_PHRASES = ['мяу.', 'только твоя.'];
+
+          const BOY_NEAR_PHRASES = ['любимая, дай обниму', 'люблю', 'чмок'];
+          const GIRL_NEAR_PHRASES = ['мой котик.', 'люблю', 'мой ангелочек'];
+
+          const BOY_FAR_PHRASES = ['Любимая иди сюда!', 'К ноге!)', 'Гаф гаф!'];
+          const GIRL_FAR_PHRASES = ['Дорогой сюда!', 'Голос!', 'Бегу!'];
+
+          const ACTION_LABELS = {
+            kiss: '💋 Поцелуй',
+            frenchKiss: '🔥 Французский поцелуй',
+            headPat: '🤍 Поглаживание по голове'
+          };
+
+          const HINT_TEXTS = {
+            closeness: 'Нажмите или удерживайте холст для сближения (0%–100%), включайте действия по отдельности или вместе',
+            squish: 'Перетаскивайте персонажей по экрану и сжимайте лица — они взаимодействуют и обмениваются фразами рядом и вдалеке'
+          };
+
+          const state = {
+            width: Math.max(320, window.innerWidth || 800),
+            height: Math.max(320, window.innerHeight || 600),
+            dpr: 1,
+            mode: 'closeness',
+            closeness: 0,
+            targetCloseness: 0,
+            maxHearts: 40,
+            spawnSpeed: 1.5,
+            spawnAccumulator: 0,
+            panelCollapsed: false,
+            decorEnabled: true,
+            giftOpen: true,
+            giftTransitioning: false,
+            actions: {
+              kiss: true,
+              frenchKiss: false,
+              headPat: false
+            },
+            // Плавные веса активности поглаживания каждого персонажа (0..1) для мягкой передачи руки
+            patBlend: {
+              boy: 0,
+              girl: 0,
+              activeTarget: null,
+              switchPauseTimer: 0
+            },
+            isCloseEnough: false,
+            wasCloseEnough: false,
+            pointerDown: false,
+            pointerStartX: 0,
+            pointerStartY: 0,
+            pointerMovedDistance: 0,
+            lastPointerX: 0,
+            lastPointerY: 0,
+            grabbedChar: null,
+            grabOffsetX: 0,
+            grabOffsetY: 0,
+            time: 0,
+            lastTimestamp: 0,
+            rafId: 0
+          };
+
+          /**
+           * Создаёт состояние упругой деформации, смещения черт лица с инерцией и реплик.
+           */
+          function createSquishPhysics() {
+            return {
+              freeX: null,
+              freeY: null,
+              vx: 0,
+              vy: 0,
+              featX: 0,
+              featY: 0,
+              featVx: 0,
+              featVy: 0,
+              pullBiasX: 0,
+              pullBiasY: 0,
+              stretchX: 0,
+              stretchY: 0,
+              stretchVx: 0,
+              stretchVy: 0,
+              jiggleSkew: 0,
+              jiggleSkewV: 0,
+              squishIntensity: 0,
+              reactionTimer: 0,
+              eyeStyle: 'star',
+              phrase: '',
+              phraseTimer: 0,
+              phraseDuration: 2.75,
+              kissPhraseCooldown: 0,
+              kissPhraseIndex: 0,
+              frenchPhraseCooldown: 0,
+              frenchPhraseIndex: 0,
+              patPhraseCooldown: 0,
+              patPhraseIndex: 0,
+              nearPhraseCooldown: 0,
+              nearPhraseIndex: 0,
+              farPhraseCooldown: 0,
+              farPhraseIndex: 0,
+              sparkleAccum: 0
+            };
+          }
+
+          const boy = {
+            id: 'boy',
+            x: 0,
+            y: 0,
+            radius: 78,
+            tilt: 0,
+            scaleX: 1,
+            scaleY: 1,
+            bobPhase: 0,
+            blinkPhase: 0.7,
+            squish: createSquishPhysics()
+          };
+
+          const girl = {
+            id: 'girl',
+            x: 0,
+            y: 0,
+            radius: 78,
+            tilt: 0,
+            scaleX: 1,
+            scaleY: 1,
+            bobPhase: Math.PI * 0.75,
+            blinkPhase: 2.1,
+            squish: createSquishPhysics()
+          };
+
+          const hearts = [];
+          const sparkles = [];
+          const ambientDots = [];
+          const ambientHearts = [];
+          const snowflakes = [];
+          const garlandBulbs = [];
+          let toastTimer = null;
+          let giftHideTimer = null;
+
+          /**
+           * Создаёт мягкие праздничные блики на экране приветствия.
+           */
+          function populateGiftSparkles() {
+            if (!giftSparklesEl || giftSparklesEl.childElementCount > 0) return;
+            const spots = [
+              { left: '12%', top: '18%', size: 12, dur: '5.2s', delay: '0s', dx: '12px', dy: '-14px' },
+              { left: '84%', top: '22%', size: 16, dur: '6.1s', delay: '0.6s', dx: '-14px', dy: '-12px' },
+              { left: '18%', top: '76%', size: 14, dur: '5.8s', delay: '1.1s', dx: '10px', dy: '-18px' },
+              { left: '78%', top: '74%', size: 11, dur: '4.9s', delay: '0.3s', dx: '-12px', dy: '-15px' },
+              { left: '50%', top: '12%', size: 10, dur: '6.4s', delay: '0.9s', dx: '8px', dy: '12px' },
+              { left: '28%', top: '34%', size: 9, dur: '5.4s', delay: '1.4s', dx: '-8px', dy: '-10px' },
+              { left: '72%', top: '42%', size: 13, dur: '6.0s', delay: '0.4s', dx: '11px', dy: '-11px' }
+            ];
+            spots.forEach((sp) => {
+              const dot = document.createElement('span');
+              dot.className = 'gift-sparkle';
+              dot.style.left = sp.left;
+              dot.style.top = sp.top;
+              dot.style.width = `${sp.size}px`;
+              dot.style.height = `${sp.size}px`;
+              dot.style.setProperty('--dur', sp.dur);
+              dot.style.setProperty('--delay', sp.delay);
+              dot.style.setProperty('--dx', sp.dx);
+              dot.style.setProperty('--dy', sp.dy);
+              giftSparklesEl.appendChild(dot);
+            });
+          }
+
+          /**
+           * Плавно открывает подарок: раскрывает ленту, запускает симулятор и приветственный залп сердечек.
+           */
+          function openGiftOverlay() {
+            if (!giftOverlayEl) return;
+            window.clearTimeout(giftHideTimer);
+            state.giftOpen = false;
+            state.giftTransitioning = true;
+
+            giftOverlayEl.classList.remove('hidden-overlay');
+            giftOverlayEl.classList.add('opening');
+
+            const prevMaxHearts = state.maxHearts;
+            if (state.maxHearts < 24) {
+              state.maxHearts = 40;
+              syncUI();
+            }
+            emitBurst((boy.x + girl.x) * 0.5, (boy.y + girl.y) * 0.5 - boy.radius * 0.25);
+            if (prevMaxHearts < 24 && state.maxHearts === 40) {
+              for (let i = 0; i < 10; i++) {
+                spawnHeart(
+                  state.width * (0.25 + Math.random() * 0.5),
+                  state.height * (0.35 + Math.random() * 0.35),
+                  true,
+                  1.15
+                );
+              }
+            }
+            showToast('🎄 С Новым годом, любимая!');
+
+            giftHideTimer = window.setTimeout(() => {
+              giftOverlayEl.classList.add('hidden-overlay');
+              state.giftTransitioning = false;
+            }, 540);
+          }
+
+          /**
+           * Повторно показывает подарочную открытку поверх сцены без перезагрузки страницы.
+           */
+          function reopenGiftOverlay() {
+            if (!giftOverlayEl) return;
+            window.clearTimeout(giftHideTimer);
+            state.giftOpen = true;
+            state.giftTransitioning = false;
+            state.pointerDown = false;
+            state.grabbedChar = null;
+            canvas.classList.remove('grabbing');
+
+            giftOverlayEl.classList.remove('hidden-overlay');
+            void giftOverlayEl.offsetWidth;
+            giftOverlayEl.classList.remove('opening');
+            if (openGiftBtn) {
+              openGiftBtn.focus({ preventScroll: true });
+            }
+          }
+
+          /**
+           * Показывает короткое всплывающее уведомление.
+           */
+          function showToast(text) {
+            if (!toastEl) return;
+            toastEl.textContent = text;
+            toastEl.classList.add('show');
+            window.clearTimeout(toastTimer);
+            toastTimer = window.setTimeout(() => {
+              toastEl.classList.remove('show');
+            }, 1750);
+          }
+
+          /**
+           * Отображает аварийный баннер при ошибке отрисовки (без alert/confirm).
+           */
+          function showRenderError(err) {
+            if (!errorBannerEl) return;
+            const msg = err && err.message ? err.message : 'Ошибка при отрисовке кадра';
+            errorBannerEl.textContent = `Не удалось отрисовать кадр: ${msg}`;
+            errorBannerEl.classList.add('visible');
+          }
+
+          /**
+           * Скрывает баннер ошибки отрисовки при успешном кадре.
+           */
+          function clearRenderError() {
+            if (errorBannerEl && errorBannerEl.classList.contains('visible')) {
+              errorBannerEl.classList.remove('visible');
+            }
+          }
+
+          /**
+           * Проверяет, активно ли выбранное действие при достаточном сближении.
+           */
+          function isActionTriggered(key) {
+            return state.mode === 'closeness' && Boolean(state.actions[key] && state.isCloseEnough);
+          }
+
+          /**
+           * Возвращает число одновременно активных действий при сближении.
+           */
+          function getActiveActionCount() {
+            if (state.mode !== 'closeness') return 0;
+            let count = 0;
+            if (isActionTriggered('kiss')) count++;
+            if (isActionTriggered('frenchKiss')) count++;
+            if (isActionTriggered('headPat')) count++;
+            return count;
+          }
+
+          /**
+           * Обновляет плавную передачу поглаживания между девушкой и парнем.
+           */
+          function updateHeadPatTransition(dt) {
+            const patEnabled = isActionTriggered('headPat');
+            if (!patEnabled) {
+              state.patBlend.activeTarget = null;
+              state.patBlend.switchPauseTimer = 0;
+              state.patBlend.boy = Math.max(0, state.patBlend.boy - dt * 2.2);
+              state.patBlend.girl = Math.max(0, state.patBlend.girl - dt * 2.2);
+              return;
+            }
+
+            const desiredTarget = Math.sin(state.time * 0.55) >= 0 ? 'girl' : 'boy';
+
+            if (state.patBlend.activeTarget === null) {
+              state.patBlend.activeTarget = desiredTarget;
+            } else if (desiredTarget !== state.patBlend.activeTarget && state.patBlend.switchPauseTimer <= 0) {
+              state.patBlend.activeTarget = null;
+              state.patBlend.switchPauseTimer = 0.68;
+            }
+
+            if (state.patBlend.activeTarget === null && state.patBlend.switchPauseTimer > 0) {
+              state.patBlend.switchPauseTimer = Math.max(0, state.patBlend.switchPauseTimer - dt);
+              state.patBlend.boy = Math.max(0, state.patBlend.boy - dt * 2.1);
+              state.patBlend.girl = Math.max(0, state.patBlend.girl - dt * 2.1);
+              if (state.patBlend.switchPauseTimer <= 0 && state.patBlend.boy < 0.04 && state.patBlend.girl < 0.04) {
+                state.patBlend.activeTarget = desiredTarget;
+              }
+            }
+
+            const targetBoy = state.patBlend.activeTarget === 'boy' ? 1 : 0;
+            const targetGirl = state.patBlend.activeTarget === 'girl' ? 1 : 0;
+            const blendRate = 2.1;
+
+            state.patBlend.boy += (targetBoy - state.patBlend.boy) * Math.min(1, dt * blendRate);
+            state.patBlend.girl += (targetGirl - state.patBlend.girl) * Math.min(1, dt * blendRate);
+          }
+
+          /**
+           * Возвращает персонажа ('boy' или 'girl'), которого сейчас гладят по голове.
+           */
+          function getPettedCharacterId() {
+            if (!isActionTriggered('headPat')) return null;
+            if (state.patBlend.boy > 0.54 && state.patBlend.boy >= state.patBlend.girl) {
+              return 'boy';
+            }
+            if (state.patBlend.girl > 0.54 && state.patBlend.girl > state.patBlend.boy) {
+              return 'girl';
+            }
+            return null;
+          }
+
+          /**
+           * Пересоздаёт фоновые частицы, мягкий снег и гирлянду под текущие размеры холста.
+           */
+          function rebuildAmbientDots() {
+            ambientDots.length = 0;
+            ambientHearts.length = 0;
+            snowflakes.length = 0;
+            garlandBulbs.length = 0;
+
+            const count = Math.min(44, Math.max(18, Math.floor((state.width * state.height) / 28000)));
+            for (let i = 0; i < count; i++) {
+              ambientDots.push({
+                ux: Math.random(),
+                uy: Math.random(),
+                r: 1.5 + Math.random() * 2.5,
+                alpha: 0.22 + Math.random() * 0.42,
+                speed: 0.8 + Math.random() * 1.8,
+                phase: Math.random() * Math.PI * 2,
+                warm: Math.random() > 0.4
+              });
+            }
+
+            const bgHeartCount = Math.min(14, Math.max(7, Math.floor((state.width * state.height) / 95000)));
+            for (let j = 0; j < bgHeartCount; j++) {
+              ambientHearts.push({
+                ux: Math.random(),
+                uy: Math.random(),
+                size: 16 + Math.random() * 18,
+                alpha: 0.08 + Math.random() * 0.1,
+                speed: 0.55 + Math.random() * 0.9,
+                phase: Math.random() * Math.PI * 2,
+                tilt: (Math.random() - 0.5) * 0.35
+              });
+            }
+
+            const snowCount = Math.min(46, Math.max(20, Math.floor((state.width * state.height) / 24000)));
+            for (let s = 0; s < snowCount; s++) {
+              snowflakes.push({
+                ux: Math.random(),
+                uy: Math.random(),
+                radius: 1.8 + Math.random() * 2.8,
+                fallSpeed: 12 + Math.random() * 16,
+                swayAmp: 6 + Math.random() * 12,
+                swayFreq: 0.7 + Math.random() * 1.1,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.34 + Math.random() * 0.42
+              });
+            }
+
+            const bulbPalette = [
+              { fill: '#FF6B9D', glow: 'rgba(255, 107, 157, 0.55)' },
+              { fill: '#ffd166', glow: 'rgba(255, 209, 102, 0.55)' },
+              { fill: '#FFF7F8', glow: 'rgba(255, 247, 248, 0.65)' },
+              { fill: '#9ce0c8', glow: 'rgba(156, 224, 200, 0.52)' },
+              { fill: '#ff9ebb', glow: 'rgba(255, 158, 187, 0.55)' }
+            ];
+            const spacing = Math.max(44, Math.min(68, state.width / 16));
+            const bulbCount = Math.max(6, Math.floor((state.width - 28) / spacing));
+            const stepX = (state.width - 28) / Math.max(1, bulbCount - 1);
+
+            for (let b = 0; b < bulbCount; b++) {
+              const bx = 14 + b * stepX;
+              const tNorm = bulbCount > 1 ? b / (bulbCount - 1) : 0.5;
+              const sag = Math.sin(tNorm * Math.PI) * 9 + 5;
+              const paletteItem = bulbPalette[b % bulbPalette.length];
+              garlandBulbs.push({
+                x: bx,
+                baseY: 4 + sag,
+                tilt: (tNorm - 0.5) * 0.35,
+                phase: b * 0.85,
+                twinkleSpeed: 1.4 + (b % 4) * 0.35,
+                fill: paletteItem.fill,
+                glow: paletteItem.glow
+              });
+            }
+          }
+
+          /**
+           * Пересчитывает координаты, наклон и масштаб персонажей с учётом плавной передачи поглаживания.
+           */
+          function computePositions() {
+            const minDim = Math.min(state.width, state.height);
+            const radius = Math.max(46, Math.min(86, minDim * 0.132));
+            boy.radius = radius;
+            girl.radius = radius;
+
+            const bottomReserve = state.panelCollapsed
+              ? 68
+              : (state.width <= 720 ? 310 : 240);
+            const centerY = Math.max(
+              radius + 94,
+              Math.min(state.height - bottomReserve - radius, state.height * 0.44)
+            );
+            const midX = state.width * 0.5;
+
+            const kissActive = isActionTriggered('kiss');
+            const frenchActive = isActionTriggered('frenchKiss');
+
+            const maxSpread = Math.min(state.width * 0.34, radius * 2.55);
+            let minSpread = radius * 0.9;
+            if (kissActive || frenchActive) minSpread = radius * 0.82;
+
+            const t = Math.max(0, Math.min(1, state.closeness / 100));
+            const eased = 1 - Math.pow(1 - t, 1.3);
+            const halfSpread = maxSpread + (minSpread - maxSpread) * eased;
+
+            let swing = 0;
+            if (kissActive) swing += Math.sin(state.time * 4.2) * 0.045;
+            if (frenchActive) swing += Math.sin(state.time * 6.6) * 0.08;
+
+            const squashBoy = 1 + (frenchActive ? Math.abs(Math.sin(state.time * 6.6)) * 0.028 : 0);
+            const squashGirl = 1 + (frenchActive ? Math.abs(Math.sin(state.time * 6.6)) * 0.028 : 0);
+
+            const pullIn = frenchActive ? 3.2 : kissActive ? 1.8 : 0;
+
+            const targetBoyX = midX - halfSpread + (kissActive || frenchActive ? Math.sin(state.time * 5.0) * pullIn : 0);
+            const targetBoyY = centerY + Math.sin(state.time * 3 + boy.bobPhase) * 4.0;
+            const targetGirlX = midX + halfSpread - (kissActive || frenchActive ? Math.sin(state.time * 5.0) * pullIn : 0);
+            const targetGirlY = centerY + Math.sin(state.time * 3 + girl.bobPhase) * 4.0;
+
+            if (state.mode === 'squish') {
+              if (typeof boy.squish.freeX !== 'number' || typeof boy.squish.freeY !== 'number') {
+                boy.squish.freeX = targetBoyX;
+                boy.squish.freeY = targetBoyY;
+              }
+              if (typeof girl.squish.freeX !== 'number' || typeof girl.squish.freeY !== 'number') {
+                girl.squish.freeX = targetGirlX;
+                girl.squish.freeY = targetGirlY;
+              }
+              boy.x = boy.squish.freeX;
+              boy.y = boy.squish.freeY;
+              girl.x = girl.squish.freeX;
+              girl.y = girl.squish.freeY;
+            } else {
+              const returnRate = 0.22;
+              if (typeof boy.squish.freeX === 'number' && typeof boy.squish.freeY === 'number') {
+                boy.squish.freeX += (targetBoyX - boy.squish.freeX) * returnRate;
+                boy.squish.freeY += (targetBoyY - boy.squish.freeY) * returnRate;
+                if (Math.hypot(targetBoyX - boy.squish.freeX, targetBoyY - boy.squish.freeY) < 0.8) {
+                  boy.squish.freeX = null;
+                  boy.squish.freeY = null;
+                }
+              }
+              if (typeof girl.squish.freeX === 'number' && typeof girl.squish.freeY === 'number') {
+                girl.squish.freeX += (targetGirlX - girl.squish.freeX) * returnRate;
+                girl.squish.freeY += (targetGirlY - girl.squish.freeY) * returnRate;
+                if (Math.hypot(targetGirlX - girl.squish.freeX, targetGirlY - girl.squish.freeY) < 0.8) {
+                  girl.squish.freeX = null;
+                  girl.squish.freeY = null;
+                }
+              }
+              boy.x = typeof boy.squish.freeX === 'number' ? boy.squish.freeX : targetBoyX;
+              boy.y = typeof boy.squish.freeY === 'number' ? boy.squish.freeY : targetBoyY;
+              girl.x = typeof girl.squish.freeX === 'number' ? girl.squish.freeX : targetGirlX;
+              girl.y = typeof girl.squish.freeY === 'number' ? girl.squish.freeY : targetGirlY;
+            }
+
+            const wobbleBoy = Math.sin(state.time * 16 + boy.bobPhase) * boy.squish.squishIntensity * 0.085 + boy.squish.jiggleSkew * 0.22;
+            const wobbleGirl = Math.cos(state.time * 16 + girl.bobPhase) * girl.squish.squishIntensity * 0.085 + girl.squish.jiggleSkew * 0.22;
+
+            const boyPatSmooth = easeInOutCubic(state.patBlend.boy);
+            const girlPatSmooth = easeInOutCubic(state.patBlend.girl);
+            const boyPatTilt = boyPatSmooth * 0.035;
+            const girlPatTilt = -girlPatSmooth * 0.035;
+
+            boy.tilt = -t * 0.04 + swing + boyPatTilt + boy.squish.featX * 0.19 + wobbleBoy;
+            boy.scaleX = Math.max(0.62, Math.min(1.42, squashBoy + boy.squish.stretchX));
+            boy.scaleY = Math.max(0.62, Math.min(1.42, Math.max(0.84, 2 - squashBoy) + boy.squish.stretchY));
+
+            girl.tilt = t * 0.04 - swing + girlPatTilt + girl.squish.featX * 0.19 + wobbleGirl;
+            girl.scaleX = Math.max(0.62, Math.min(1.42, squashGirl + girl.squish.stretchX));
+            girl.scaleY = Math.max(0.62, Math.min(1.42, Math.max(0.84, 2 - squashGirl) + girl.squish.stretchY));
+          }
+
+          /**
+           * Синхронизирует буфер Canvas с размерами окна, visualViewport и DPR для Safari.
+           */
+          function resizeCanvas() {
+            const vv = window.visualViewport;
+            const rawW = vv && vv.width ? vv.width : (window.innerWidth || document.documentElement.clientWidth || 800);
+            const rawH = vv && vv.height ? vv.height : (window.innerHeight || document.documentElement.clientHeight || 600);
+            const w = Math.max(320, Math.round(rawW));
+            const h = Math.max(320, Math.round(rawH));
+            const dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
+
+            state.width = w;
+            state.height = h;
+            state.dpr = dpr;
+
+            canvas.width = Math.max(1, Math.floor(w * dpr));
+            canvas.height = Math.max(1, Math.floor(h * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            rebuildAmbientDots();
+            computePositions();
+          }
+
+          /**
+           * Строит контур сердечка вокруг (cx, cy).
+           */
+          function traceHeartPath(context, cx, cy, size) {
+            const half = size * 0.5;
+            const topDip = size * 0.28;
+            context.beginPath();
+            context.moveTo(cx, cy + half * 0.85);
+            context.bezierCurveTo(
+              cx - half * 1.35, cy + half * 0.1,
+              cx - half * 1.15, cy - half * 0.95,
+              cx, cy - topDip
+            );
+            context.bezierCurveTo(
+              cx + half * 1.15, cy - half * 0.95,
+              cx + half * 1.35, cy + half * 0.1,
+              cx, cy + half * 0.85
+            );
+            context.closePath();
+          }
+
+          /**
+           * Создаёт частицу сердечка.
+           */
+          function spawnHeart(x, y, isBurst = false, extraBoost = 1) {
+            if (state.maxHearts <= 0) return;
+            const limit = isBurst ? Math.min(145, state.maxHearts + 24) : state.maxHearts;
+            while (hearts.length >= limit && hearts.length > 0) {
+              hearts.shift();
+            }
+
+            const midX = (boy.x + girl.x) * 0.5;
+            const midY = (boy.y + girl.y) * 0.5 - boy.radius * 0.35;
+            const spreadWidth = state.isCloseEnough ? 115 : 230;
+            const px = typeof x === 'number' ? x : midX + (Math.random() - 0.5) * spreadWidth;
+            const py = typeof y === 'number' ? y : midY + (Math.random() - 0.5) * 64;
+
+            const speedFactor = (0.55 + state.spawnSpeed * 0.35) * extraBoost;
+            hearts.push({
+              x: px,
+              y: py,
+              size: isBurst ? 14 + Math.random() * 14 : 11 + Math.random() * 13,
+              vx: (Math.random() - 0.5) * (isBurst ? 125 : 42) * speedFactor,
+              vy: -(48 + Math.random() * 62) * speedFactor * (isBurst ? 1.15 : 1),
+              swayAmp: 10 + Math.random() * 18,
+              swayFreq: 1.6 + Math.random() * 2.2,
+              phase: Math.random() * Math.PI * 2,
+              rot: (Math.random() - 0.5) * 0.35,
+              vRot: (Math.random() - 0.5) * 1.4,
+              color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+              life: 0,
+              maxLife: Math.max(1.05, (2.4 + Math.random() * 1.6) / Math.max(0.7, 0.75 + state.spawnSpeed * 0.12))
+            });
+          }
+
+          /**
+           * Создаёт искрящиеся звёздочки-частицы.
+           */
+          function spawnSparkles(x, y, count = 6) {
+            for (let i = 0; i < count; i++) {
+              if (sparkles.length > 150) sparkles.shift();
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 24 + Math.random() * 78;
+              sparkles.push({
+                x: x + (Math.random() - 0.5) * 24,
+                y: y + (Math.random() - 0.5) * 24,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 16,
+                r: 2 + Math.random() * 2.8,
+                life: 0,
+                maxLife: 0.45 + Math.random() * 0.45,
+                color: Math.random() > 0.35 ? '#fff3b0' : '#FF6B9D'
+              });
+            }
+          }
+
+          /**
+           * Выпускает залп сердечек и звёздочек.
+           */
+          function emitBurst(x, y) {
+            if (state.maxHearts <= 0) return;
+            const activeCount = getActiveActionCount();
+            const mult = 1 + activeCount * 0.25;
+            const count = Math.max(4, Math.min(34, Math.round(state.maxHearts * 0.28 * mult)));
+            const cx = typeof x === 'number' ? x : (boy.x + girl.x) * 0.5;
+            const cy = typeof y === 'number' ? y : (boy.y + girl.y) * 0.5 - boy.radius * 0.25;
+
+            for (let i = 0; i < count; i++) {
+              spawnHeart(cx + (Math.random() - 0.5) * 74, cy + (Math.random() - 0.5) * 54, true, mult);
+            }
+            spawnSparkles(cx, cy, Math.min(18, Math.max(6, Math.round(count * 0.5))));
+          }
+
+          /**
+           * Запускает реплику при обычном поцелуе.
+           */
+          function triggerKissPhraseFor(charObj, phraseList) {
+            const sq = charObj.squish;
+            if (sq.kissPhraseCooldown > 0) return false;
+            const phrase = phraseList[sq.kissPhraseIndex % phraseList.length];
+            sq.kissPhraseIndex = (sq.kissPhraseIndex + 1) % phraseList.length;
+            sq.phrase = phrase;
+            sq.phraseDuration = 2.75;
+            sq.phraseTimer = 2.75;
+            sq.kissPhraseCooldown = 3.2;
+            return true;
+          }
+
+          /**
+           * Редко и медленно запускает реплику во время французского поцелуя.
+           */
+          function triggerFrenchPhraseFor(charObj, phraseList) {
+            const sq = charObj.squish;
+            if (sq.frenchPhraseCooldown > 0) return false;
+            const phrase = phraseList[sq.frenchPhraseIndex % phraseList.length];
+            sq.frenchPhraseIndex = (sq.frenchPhraseIndex + 1) % phraseList.length;
+            sq.phrase = phrase;
+            sq.phraseDuration = 3.55;
+            sq.phraseTimer = 3.55;
+            sq.frenchPhraseCooldown = 6.9;
+            return true;
+          }
+
+          /**
+           * Запускает реплику при поглаживании по голове исключительно для того, кого сейчас гладят.
+           */
+          function triggerPatPhraseFor(charObj, phraseList) {
+            const sq = charObj.squish;
+            if (sq.patPhraseCooldown > 0) return false;
+            const phrase = phraseList[sq.patPhraseIndex % phraseList.length];
+            sq.patPhraseIndex = (sq.patPhraseIndex + 1) % phraseList.length;
+            sq.phrase = phrase;
+            sq.phraseDuration = 2.75;
+            sq.phraseTimer = 2.75;
+            sq.patPhraseCooldown = 3.05;
+            return true;
+          }
+
+          /**
+           * Запускает реплику при сближении в режиме «Жамкать лица».
+           */
+          function triggerNearPhraseFor(charObj, phraseList) {
+            const sq = charObj.squish;
+            if (sq.nearPhraseCooldown > 0) return false;
+            const phrase = phraseList[sq.nearPhraseIndex % phraseList.length];
+            sq.nearPhraseIndex = (sq.nearPhraseIndex + 1) % phraseList.length;
+            sq.phrase = phrase;
+            sq.phraseDuration = 2.8;
+            sq.phraseTimer = 2.8;
+            sq.nearPhraseCooldown = 3.35;
+            return true;
+          }
+
+          /**
+           * Запускает реплику на большом расстоянии в режиме «Жамкать лица».
+           */
+          function triggerFarPhraseFor(charObj, phraseList) {
+            const sq = charObj.squish;
+            if (sq.farPhraseCooldown > 0) return false;
+            const phrase = phraseList[sq.farPhraseIndex % phraseList.length];
+            sq.farPhraseIndex = (sq.farPhraseIndex + 1) % phraseList.length;
+            sq.phrase = phrase;
+            sq.phraseDuration = 2.85;
+            sq.phraseTimer = 2.85;
+            sq.farPhraseCooldown = 3.85;
+            return true;
+          }
+
+          /**
+           * Обновляет лёгкое смещение черт лица в сторону точки захвата.
+           */
+          function updatePullBias(charObj, pointerX, pointerY) {
+            const sq = charObj.squish;
+            const r = Math.max(30, charObj.radius);
+            const rawX = (pointerX - charObj.x) / (r * 0.72);
+            const rawY = (pointerY - (charObj.y + r * 0.08)) / (r * 0.72);
+            const mag = Math.hypot(rawX, rawY);
+            const maxBias = 0.14;
+            if (mag > maxBias && mag > 0.0001) {
+              sq.pullBiasX = (rawX / mag) * maxBias;
+              sq.pullBiasY = (rawY / mag) * maxBias;
+            } else {
+              sq.pullBiasX = rawX;
+              sq.pullBiasY = rawY;
+            }
+          }
+
+          /**
+           * Применяет упругий импульс сжатия/растяжения и инерции черт лица.
+           */
+          function applySquishImpulse(charObj, dxPx, dyPx, isTap, pointerX, pointerY) {
+            const sq = charObj.squish;
+            const r = Math.max(30, charObj.radius);
+            const normX = Math.max(-2.0, Math.min(2.0, dxPx / (r * 0.38)));
+            const normY = Math.max(-2.0, Math.min(2.0, dyPx / (r * 0.38)));
+
+            if (typeof pointerX === 'number' && typeof pointerY === 'number') {
+              updatePullBias(charObj, pointerX, pointerY);
+            }
+
+            if (isTap) {
+              sq.featVx += sq.pullBiasX * 48 + (Math.random() - 0.5) * 8.0;
+              sq.featVy += sq.pullBiasY * 48 + 8.5;
+              sq.stretchVx -= 11.0;
+              sq.stretchVy += 12.0;
+              sq.jiggleSkewV += sq.pullBiasX * 30 + (Math.random() - 0.5) * 10.5;
+              sq.squishIntensity = Math.min(1, sq.squishIntensity + 0.88);
+              sq.reactionTimer = 0.95;
+              sq.eyeStyle = Math.random() > 0.45 ? 'star' : 'cross';
+            } else {
+              sq.featVx += normX * 29 + sq.pullBiasX * 18;
+              sq.featVy += normY * 29 + sq.pullBiasY * 18;
+              const speedMag = Math.hypot(normX, normY);
+              const absX = Math.abs(normX);
+              const absY = Math.abs(normY);
+              if (absX >= absY) {
+                sq.stretchVx += normX * 20;
+                sq.stretchVy -= Math.min(17, absX * 14);
+              } else {
+                sq.stretchVy += normY * 20;
+                sq.stretchVx -= Math.min(17, absY * 14);
+              }
+              sq.jiggleSkewV += normX * 11.5 - normY * 6.5;
+              sq.squishIntensity = Math.min(1, sq.squishIntensity + Math.min(0.78, speedMag * 0.54));
+              sq.reactionTimer = 0.85;
+            }
+
+            const spX = typeof pointerX === 'number' ? pointerX : charObj.x;
+            const spY = typeof pointerY === 'number' ? pointerY : charObj.y - r * 0.05;
+            spawnSparkles(spX, spY, isTap ? 7 : 3);
+            if (isTap && state.maxHearts > 0) {
+              spawnHeart(charObj.x + (Math.random() - 0.5) * 32, charObj.y - r * 0.45, false, 1.15);
+            }
+          }
+
+          /**
+           * Удерживает свободно перемещаемого персонажа в пределах экрана.
+           */
+          function clampFreePosition(charObj) {
+            const sq = charObj.squish;
+            if (typeof sq.freeX !== 'number' || typeof sq.freeY !== 'number') return;
+            const padX = Math.max(44, charObj.radius * 1.15);
+            const topPad = Math.max(118, charObj.radius * 1.55);
+            const bottomPad = state.panelCollapsed
+              ? Math.max(78, charObj.radius * 1.15)
+              : Math.max(state.width <= 720 ? 315 : 245, charObj.radius * 1.15);
+
+            const minX = padX;
+            const maxX = Math.max(minX + 10, state.width - padX);
+            const minY = topPad;
+            const maxY = Math.max(minY + 10, state.height - bottomPad);
+
+            if (sq.freeX < minX) {
+              sq.freeX = minX;
+              sq.vx = Math.abs(sq.vx) * 0.45;
+              sq.stretchVx += 4.5;
+            } else if (sq.freeX > maxX) {
+              sq.freeX = maxX;
+              sq.vx = -Math.abs(sq.vx) * 0.45;
+              sq.stretchVx -= 4.5;
+            }
+
+            if (sq.freeY < minY) {
+              sq.freeY = minY;
+              sq.vy = Math.abs(sq.vy) * 0.45;
+              sq.stretchVy += 4.5;
+            } else if (sq.freeY > maxY) {
+              sq.freeY = maxY;
+              sq.vy = -Math.abs(sq.vy) * 0.45;
+              sq.stretchVy -= 4.5;
+            }
+          }
+
+          /**
+           * Интегрирует физику упругой деформации, смещения черт лица с инерцией и реплик.
+           */
+          function stepSquishPhysics(charObj, dt, isGrabbed) {
+            const sq = charObj.squish;
+
+            if (state.mode === 'squish' && typeof sq.freeX === 'number' && typeof sq.freeY === 'number') {
+              if (!isGrabbed) {
+                sq.freeX += sq.vx * dt;
+                sq.freeY += sq.vy * dt;
+                const drag = Math.exp(-5.5 * dt);
+                sq.vx *= drag;
+                sq.vy *= drag;
+                sq.stretchVx += (Math.abs(sq.vx) - Math.abs(sq.vy)) * 0.018 * dt;
+              }
+              clampFreePosition(charObj);
+            }
+
+            if (!isGrabbed) {
+              const biasDecay = Math.exp(-9.0 * dt);
+              sq.pullBiasX *= biasDecay;
+              sq.pullBiasY *= biasDecay;
+            }
+
+            const stiffness = 112;
+            const damping = 7.4;
+
+            const ax = -stiffness * (sq.featX - sq.pullBiasX) - damping * sq.featVx;
+            const ay = -stiffness * (sq.featY - sq.pullBiasY) - damping * sq.featVy;
+            sq.featVx += ax * dt;
+            sq.featVy += ay * dt;
+            sq.featX += sq.featVx * dt;
+            sq.featY += sq.featVy * dt;
+
+            const maxFeat = 0.28;
+            const dist = Math.hypot(sq.featX, sq.featY);
+            if (dist > maxFeat) {
+              const scale = maxFeat / dist;
+              sq.featX *= scale;
+              sq.featY *= scale;
+            }
+
+            const sStiffness = 126;
+            const sDamping = 7.8;
+            const sax = -sStiffness * sq.stretchX - sDamping * sq.stretchVx;
+            const say = -sStiffness * sq.stretchY - sDamping * sq.stretchVy;
+            sq.stretchVx += sax * dt;
+            sq.stretchVy += say * dt;
+            sq.stretchX += sq.stretchVx * dt;
+            sq.stretchY += sq.stretchVy * dt;
+
+            const jStiffness = 116;
+            const jDamping = 7.2;
+            const jAcc = -jStiffness * sq.jiggleSkew - jDamping * sq.jiggleSkewV;
+            sq.jiggleSkewV += jAcc * dt;
+            sq.jiggleSkew += sq.jiggleSkewV * dt;
+
+            if (isGrabbed) {
+              sq.squishIntensity = Math.min(1, sq.squishIntensity + dt * 2.5);
+              sq.reactionTimer = Math.max(sq.reactionTimer, 0.45);
+              sq.sparkleAccum += dt;
+              if (sq.sparkleAccum >= 0.13) {
+                sq.sparkleAccum = 0;
+                spawnSparkles(charObj.x, charObj.y, 2);
+              }
+            } else {
+              if (sq.reactionTimer > 0) {
+                sq.reactionTimer = Math.max(0, sq.reactionTimer - dt);
+              }
+              const decayRate = sq.reactionTimer > 0 ? 0.55 : 1.75;
+              sq.squishIntensity = Math.max(0, sq.squishIntensity - dt * decayRate);
+            }
+
+            if (sq.phraseTimer > 0) sq.phraseTimer = Math.max(0, sq.phraseTimer - dt);
+            if (sq.kissPhraseCooldown > 0) sq.kissPhraseCooldown = Math.max(0, sq.kissPhraseCooldown - dt);
+            if (sq.frenchPhraseCooldown > 0) sq.frenchPhraseCooldown = Math.max(0, sq.frenchPhraseCooldown - dt);
+            if (sq.patPhraseCooldown > 0) sq.patPhraseCooldown = Math.max(0, sq.patPhraseCooldown - dt);
+            if (sq.nearPhraseCooldown > 0) sq.nearPhraseCooldown = Math.max(0, sq.nearPhraseCooldown - dt);
+            if (sq.farPhraseCooldown > 0) sq.farPhraseCooldown = Math.max(0, sq.farPhraseCooldown - dt);
+          }
+
+          /**
+           * Вызывает реплики при активном обычном поцелуе.
+           */
+          function updateKissPhrases() {
+            if (!isActionTriggered('kiss')) return;
+            const kissWave = Math.sin(state.time * 0.95);
+            if (kissWave > 0.25) {
+              triggerKissPhraseFor(boy, BOY_KISS_PHRASES);
+            } else if (kissWave < -0.25) {
+              triggerKissPhraseFor(girl, GIRL_KISS_PHRASES);
+            }
+          }
+
+          /**
+           * Редко и медленно вызывает реплики при активном французском поцелуе.
+           */
+          function updateFrenchKissPhrases() {
+            if (!isActionTriggered('frenchKiss')) return;
+            const slowCycle = Math.sin(state.time * 0.42);
+            if (slowCycle > 0.35) {
+              triggerFrenchPhraseFor(boy, BOY_FRENCH_PHRASES);
+            } else if (slowCycle < -0.35) {
+              triggerFrenchPhraseFor(girl, GIRL_FRENCH_PHRASES);
+            }
+          }
+
+          /**
+           * Вызывает реплики при поглаживании по голове исключительно для того, кого сейчас гладят.
+           */
+          function updateHeadPatPhrases() {
+            const pettedId = getPettedCharacterId();
+            if (!pettedId) return;
+            if (pettedId === 'boy') {
+              triggerPatPhraseFor(boy, BOY_PAT_PHRASES);
+            } else if (pettedId === 'girl') {
+              triggerPatPhraseFor(girl, GIRL_PAT_PHRASES);
+            }
+          }
+
+          /**
+           * Выбирает персонажа под курсором или пальцем.
+           */
+          function pickCharacterAt(x, y) {
+            const dBoy = Math.hypot(x - boy.x, y - boy.y);
+            const dGirl = Math.hypot(x - girl.x, y - girl.y);
+            const hitBoy = dBoy <= boy.radius * 1.18;
+            const hitGirl = dGirl <= girl.radius * 1.18;
+
+            if (hitBoy && hitGirl) {
+              return dBoy <= dGirl ? boy : girl;
+            }
+            if (hitBoy) return boy;
+            if (hitGirl) return girl;
+            return null;
+          }
+
+          /**
+           * Обрабатывает взаимодействие персонажей (сближение, столкновения и реплики рядом/вдалеке)
+           * в режиме «Жамкать лица».
+           */
+          function resolveCharacterInteractions(dt) {
+            if (state.mode !== 'squish') return;
+            if (typeof boy.squish.freeX !== 'number' || typeof boy.squish.freeY !== 'number') return;
+            if (typeof girl.squish.freeX !== 'number' || typeof girl.squish.freeY !== 'number') return;
+
+            const dx = girl.squish.freeX - boy.squish.freeX;
+            const dy = girl.squish.freeY - boy.squish.freeY;
+            const dist = Math.hypot(dx, dy);
+            const minDist = (boy.radius + girl.radius) * 0.94;
+            const proximityRadius = (boy.radius + girl.radius) * 1.38;
+            const farDistanceThreshold = (boy.radius + girl.radius) * 2.55;
+
+            if (dist < 0.0001) return;
+            const nx = dx / dist;
+            const ny = dy / dist;
+
+            if (dist < proximityRadius) {
+              const closenessFactor = 1 - Math.max(0, (dist - minDist) / Math.max(1, proximityRadius - minDist));
+              const attractionForce = closenessFactor * 22 * dt;
+
+              if (state.grabbedChar !== 'boy') {
+                boy.squish.vx += nx * attractionForce;
+                boy.squish.vy += ny * attractionForce;
+              }
+              if (state.grabbedChar !== 'girl') {
+                girl.squish.vx -= nx * attractionForce;
+                girl.squish.vy -= ny * attractionForce;
+              }
+
+              const microWave = Math.sin(state.time * 12) * closenessFactor * 2.2;
+              boy.squish.featVx += nx * microWave * dt * 16;
+              girl.squish.featVx -= nx * microWave * dt * 16;
+              boy.squish.squishIntensity = Math.max(boy.squish.squishIntensity, closenessFactor * 0.42);
+              girl.squish.squishIntensity = Math.max(girl.squish.squishIntensity, closenessFactor * 0.42);
+
+              if (Math.random() < dt * (2.5 + closenessFactor * 6.5)) {
+                spawnSparkles((boy.x + girl.x) * 0.5, (boy.y + girl.y) * 0.5 - boy.radius * 0.15, 2);
+              }
+
+              const boySpeed = Math.hypot(boy.squish.vx, boy.squish.vy);
+              const girlSpeed = Math.hypot(girl.squish.vx, girl.squish.vy);
+              const boyApproaching = state.grabbedChar === 'boy' || boySpeed > girlSpeed + 8;
+              const girlApproaching = state.grabbedChar === 'girl' || girlSpeed > boySpeed + 8;
+
+              if (boyApproaching && !girlApproaching) {
+                triggerNearPhraseFor(boy, BOY_NEAR_PHRASES);
+              } else if (girlApproaching && !boyApproaching) {
+                triggerNearPhraseFor(girl, GIRL_NEAR_PHRASES);
+              } else {
+                const boySaid = triggerNearPhraseFor(boy, BOY_NEAR_PHRASES);
+                if (!boySaid) {
+                  triggerNearPhraseFor(girl, GIRL_NEAR_PHRASES);
+                }
+              }
+            } else if (dist > farDistanceThreshold) {
+              if (state.grabbedChar === 'boy') {
+                triggerFarPhraseFor(boy, BOY_FAR_PHRASES);
+              } else if (state.grabbedChar === 'girl') {
+                triggerFarPhraseFor(girl, GIRL_FAR_PHRASES);
+              } else {
+                const boySaidFar = triggerFarPhraseFor(boy, BOY_FAR_PHRASES);
+                if (!boySaidFar) {
+                  triggerFarPhraseFor(girl, GIRL_FAR_PHRASES);
+                }
+              }
+            }
+
+            if (dist < minDist) {
+              const overlap = minDist - dist;
+              const boyFixed = state.grabbedChar === 'boy';
+              const girlFixed = state.grabbedChar === 'girl';
+
+              if (!boyFixed && !girlFixed) {
+                boy.squish.freeX -= nx * overlap * 0.52;
+                boy.squish.freeY -= ny * overlap * 0.52;
+                girl.squish.freeX += nx * overlap * 0.52;
+                girl.squish.freeY += ny * overlap * 0.52;
+              } else if (boyFixed && !girlFixed) {
+                girl.squish.freeX += nx * overlap;
+                girl.squish.freeY += ny * overlap;
+              } else if (!boyFixed && girlFixed) {
+                boy.squish.freeX -= nx * overlap;
+                boy.squish.freeY -= ny * overlap;
+              }
+
+              const rvx = girl.squish.vx - boy.squish.vx;
+              const rvy = girl.squish.vy - boy.squish.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+              const restitution = 0.86;
+              const impactImpulse = Math.max(120, -velAlongNormal * restitution + overlap * 18);
+
+              if (!boyFixed) {
+                boy.squish.vx -= nx * impactImpulse * (girlFixed ? 1.15 : 0.65);
+                boy.squish.vy -= ny * impactImpulse * (girlFixed ? 1.15 : 0.65);
+              }
+              if (!girlFixed) {
+                girl.squish.vx += nx * impactImpulse * (boyFixed ? 1.15 : 0.65);
+                girl.squish.vy += ny * impactImpulse * (boyFixed ? 1.15 : 0.65);
+              }
+
+              const squashWave = Math.min(14, 4.5 + impactImpulse * 0.025);
+              boy.squish.stretchVx -= Math.abs(nx) * squashWave;
+              boy.squish.stretchVy += Math.abs(nx) * squashWave * 0.75;
+              girl.squish.stretchVx -= Math.abs(nx) * squashWave;
+              girl.squish.stretchVy += Math.abs(nx) * squashWave * 0.75;
+
+              boy.squish.featVx -= nx * 12;
+              boy.squish.featVy -= ny * 8;
+              girl.squish.featVx += nx * 12;
+              girl.squish.featVy += ny * 8;
+
+              boy.squish.jiggleSkewV -= nx * 9.5;
+              girl.squish.jiggleSkewV += nx * 9.5;
+
+              boy.squish.squishIntensity = Math.min(1, boy.squish.squishIntensity + 0.65);
+              girl.squish.squishIntensity = Math.min(1, girl.squish.squishIntensity + 0.65);
+              boy.squish.reactionTimer = 0.85;
+              girl.squish.reactionTimer = 0.85;
+              boy.squish.eyeStyle = 'cross';
+              girl.squish.eyeStyle = 'star';
+
+              triggerNearPhraseFor(boy, BOY_NEAR_PHRASES);
+              triggerNearPhraseFor(girl, GIRL_NEAR_PHRASES);
+
+              const midX = (boy.squish.freeX + girl.squish.freeX) * 0.5;
+              const midY = (boy.squish.freeY + girl.squish.freeY) * 0.5;
+              spawnSparkles(midX, midY, 8);
+              if (state.maxHearts > 0 && Math.random() < 0.75) {
+                spawnHeart(midX, midY - boy.radius * 0.35, true, 1.2);
+              }
+            }
+          }
+
+          /**
+           * Синхронизирует состояние сворачиваемой панели управления.
+           */
+          function syncPanelState() {
+            if (controlPanelEl) {
+              controlPanelEl.classList.toggle('collapsed', state.panelCollapsed);
+            }
+            if (togglePanelBtn) {
+              togglePanelBtn.setAttribute('aria-expanded', String(!state.panelCollapsed));
+            }
+            if (togglePanelIcon) {
+              togglePanelIcon.textContent = state.panelCollapsed ? '▴' : '▾';
+            }
+            if (togglePanelLabel) {
+              togglePanelLabel.textContent = state.panelCollapsed ? 'Развернуть' : 'Свернуть';
+            }
+            computePositions();
+          }
+
+          /**
+           * Синхронизирует элементы интерфейса и верхний индикатор состояния.
+           */
+          function syncUI() {
+            const pct = Math.round(state.closeness);
+
+            if (closenessSlider && document.activeElement !== closenessSlider) {
+              closenessSlider.value = String(pct);
+            }
+            if (closenessVal) {
+              closenessVal.textContent = `${pct}%`;
+            }
+            if (heartsSlider && document.activeElement !== heartsSlider) {
+              heartsSlider.value = String(state.maxHearts);
+            }
+            if (heartsVal) {
+              heartsVal.textContent = String(state.maxHearts);
+            }
+            if (speedVal) {
+              speedVal.textContent = `${state.spawnSpeed.toFixed(1)}x`;
+            }
+
+            if (decorToggleBtn) {
+              decorToggleBtn.classList.toggle('active', Boolean(state.decorEnabled));
+              decorToggleBtn.setAttribute('aria-pressed', String(Boolean(state.decorEnabled)));
+            }
+
+            modeButtons.forEach((btn) => {
+              const m = btn.getAttribute('data-mode');
+              btn.classList.toggle('active', m === state.mode);
+            });
+
+            if (actionsGroupEl) {
+              actionsGroupEl.classList.toggle('disabled-mode', state.mode !== 'closeness');
+            }
+
+            actionButtons.forEach((btn) => {
+              const key = btn.getAttribute('data-action');
+              btn.classList.toggle('active', Boolean(key && state.actions[key]));
+            });
+
+            if (hintTextEl) {
+              hintTextEl.textContent = state.mode === 'squish'
+                ? HINT_TEXTS.squish
+                : HINT_TEXTS.closeness;
+            }
+
+            if (!statusBadge) return;
+            statusBadge.classList.remove('active', 'intense');
+
+            if (state.mode === 'squish') {
+              const maxSq = Math.max(boy.squish.squishIntensity, girl.squish.squishIntensity);
+              const distBetween = Math.hypot(girl.x - boy.x, girl.y - boy.y);
+              const nearEachOther = distBetween <= (boy.radius + girl.radius) * 1.38;
+
+              if (state.grabbedChar) {
+                statusBadge.textContent = `🤏 Жамкать лица (${Math.round(maxSq * 100)}%)`;
+                statusBadge.classList.add('intense');
+              } else if (nearEachOther) {
+                statusBadge.textContent = '💞 Рядом';
+                statusBadge.classList.add('active');
+              } else {
+                statusBadge.textContent = '🤏 Жамкать лица';
+                statusBadge.classList.add('active');
+              }
+              return;
+            }
+
+            const activeNames = Object.keys(state.actions)
+              .filter((key) => state.actions[key])
+              .map((key) => ACTION_LABELS[key]);
+
+            if (state.isCloseEnough && activeNames.length > 0) {
+              statusBadge.textContent = `${activeNames.join(' + ')} (${pct}%)`;
+              const isIntense = state.actions.frenchKiss || activeNames.length >= 2;
+              statusBadge.classList.add(isIntense ? 'intense' : 'active');
+            } else if (state.isCloseEnough) {
+              statusBadge.textContent = `💞 Рядом (${pct}%)`;
+              statusBadge.classList.add('active');
+            } else {
+              statusBadge.textContent = `💞 Сближение: ${pct}%`;
+            }
+          }
+
+          /**
+           * Обновляет симуляцию на шаг dt (в секундах).
+           */
+          function update(dt) {
+            state.time += dt;
+
+            if (state.decorEnabled) {
+              for (let i = 0; i < snowflakes.length; i++) {
+                const flake = snowflakes[i];
+                flake.uy += (flake.fallSpeed * dt) / Math.max(200, state.height);
+                if (flake.uy > 1.04) {
+                  flake.uy = -0.04;
+                  flake.ux = Math.random();
+                }
+              }
+            }
+
+            if (state.mode === 'closeness' && state.pointerDown && state.targetCloseness < 100) {
+              const pullSpeed = isActionTriggered('kiss') ? 29 : 25;
+              state.targetCloseness = Math.min(100, state.targetCloseness + dt * pullSpeed);
+            }
+
+            const prevPct = Math.round(state.closeness);
+            state.closeness += (state.targetCloseness - state.closeness) * Math.min(1, dt * 12);
+            if (Math.abs(state.targetCloseness - state.closeness) < 0.04) {
+              state.closeness = state.targetCloseness;
+            }
+            const currPct = Math.round(state.closeness);
+
+            stepSquishPhysics(boy, dt, state.grabbedChar === 'boy');
+            stepSquishPhysics(girl, dt, state.grabbedChar === 'girl');
+            resolveCharacterInteractions(dt);
+
+            state.isCloseEnough = state.mode === 'closeness' && state.closeness >= CLOSENESS_THRESHOLD;
+            if (state.isCloseEnough && !state.wasCloseEnough) {
+              emitBurst((boy.x + girl.x) * 0.5, (boy.y + girl.y) * 0.5 - boy.radius * 0.25);
+            }
+            state.wasCloseEnough = state.isCloseEnough;
+
+            updateHeadPatTransition(dt);
+            updateKissPhrases();
+            updateFrenchKissPhrases();
+            updateHeadPatPhrases();
+
+            if (currPct !== prevPct && (state.mode === 'closeness' || state.grabbedChar)) {
+              syncUI();
+            }
+
+            computePositions();
+
+            if (state.maxHearts > 0) {
+              const actionCount = getActiveActionCount();
+              const actionMult = state.isCloseEnough ? 1.85 + actionCount * 0.75 : 0.45;
+              const densityScale = 0.25 + (state.maxHearts / 120) * 1.45;
+              const rate = densityScale * state.spawnSpeed * actionMult;
+              state.spawnAccumulator += dt * rate;
+
+              while (state.spawnAccumulator >= 1) {
+                state.spawnAccumulator -= 1;
+                spawnHeart(undefined, undefined, false, state.isCloseEnough ? 1 + actionCount * 0.14 : 0.85);
+              }
+            } else {
+              state.spawnAccumulator = 0;
+            }
+
+            for (let i = hearts.length - 1; i >= 0; i--) {
+              const h = hearts[i];
+              h.life += dt;
+              if (h.life >= h.maxLife) {
+                hearts.splice(i, 1);
+                continue;
+              }
+              const swayVx = Math.cos(state.time * h.swayFreq + h.phase) * h.swayAmp * state.spawnSpeed * 0.55;
+              h.x += (h.vx + swayVx) * dt;
+              h.y += h.vy * dt;
+              h.rot += h.vRot * dt;
+            }
+
+            for (let i = sparkles.length - 1; i >= 0; i--) {
+              const s = sparkles[i];
+              s.life += dt;
+              if (s.life >= s.maxLife) {
+                sparkles.splice(i, 1);
+                continue;
+              }
+              s.x += s.vx * dt;
+              s.y += s.vy * dt;
+              s.vy += 45 * dt;
+            }
+          }
+
+          /**
+           * Рисует тёплый розово-кремовый фон (#FFF7F8 / #FFE6EC), мягкий снег
+           * и тонкую новогоднюю гирлянду по верхнему краю (если включён декор).
+           */
+          function drawBackground() {
+            const bgGrad = ctx.createLinearGradient(0, 0, state.width, state.height);
+            bgGrad.addColorStop(0, '#FFF7F8');
+            bgGrad.addColorStop(0.58, '#FFF0F4');
+            bgGrad.addColorStop(1, '#FFE6EC');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            const glowR = Math.max(state.width, state.height) * 0.46;
+            const glow = ctx.createRadialGradient(
+              state.width * 0.5,
+              state.height * 0.42,
+              12,
+              state.width * 0.5,
+              state.height * 0.42,
+              glowR
+            );
+            const closeBoost = state.mode === 'squish'
+              ? 0.24
+              : (state.isCloseEnough ? 0.34 + getActiveActionCount() * 0.06 : 0.18);
+            glow.addColorStop(0, `rgba(255, 107, 157, ${closeBoost})`);
+            glow.addColorStop(1, 'rgba(255, 107, 157, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, state.width, state.height);
+
+            if (!state.decorEnabled) {
+              return;
+            }
+
+            for (const ah of ambientHearts) {
+              const hx = ah.ux * state.width + Math.sin(state.time * ah.speed * 0.7 + ah.phase) * 14;
+              const hy = ah.uy * state.height + Math.cos(state.time * ah.speed + ah.phase) * 12;
+              ctx.save();
+              ctx.globalAlpha = ah.alpha * (0.8 + 0.2 * Math.sin(state.time * ah.speed * 1.2 + ah.phase));
+              ctx.translate(hx, hy);
+              ctx.rotate(ah.tilt + Math.sin(state.time * 0.7 + ah.phase) * 0.08);
+              ctx.fillStyle = '#FF6B9D';
+              traceHeartPath(ctx, 0, 0, ah.size);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            for (const dot of ambientDots) {
+              const dx = dot.ux * state.width;
+              const dy = dot.uy * state.height + Math.sin(state.time * dot.speed + dot.phase) * 9;
+              const twinkle = 0.65 + 0.35 * Math.sin(state.time * dot.speed * 1.4 + dot.phase);
+              ctx.save();
+              ctx.globalAlpha = dot.alpha * twinkle;
+              ctx.fillStyle = dot.warm ? '#FF6B9D' : '#ffd1e0';
+              ctx.beginPath();
+              ctx.arc(dx, dy, dot.r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            for (const flake of snowflakes) {
+              const sx = flake.ux * state.width + Math.sin(state.time * flake.swayFreq + flake.phase) * flake.swayAmp;
+              const sy = flake.uy * state.height;
+              const shimmer = 0.75 + 0.25 * Math.sin(state.time * (flake.swayFreq * 1.3) + flake.phase);
+              ctx.save();
+              ctx.globalAlpha = flake.alpha * shimmer;
+              ctx.fillStyle = '#FFF7F8';
+              ctx.strokeStyle = 'rgba(255, 107, 157, 0.26)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.arc(sx, sy, flake.radius, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            if (garlandBulbs.length > 0) {
+              ctx.save();
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+
+              ctx.strokeStyle = 'rgba(58, 37, 43, 0.42)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(0, 3);
+              for (let i = 0; i < garlandBulbs.length; i++) {
+                const b = garlandBulbs[i];
+                const prev = i === 0 ? { x: 0, baseY: 3 } : garlandBulbs[i - 1];
+                const ctrlX = (prev.x + b.x) * 0.5;
+                const ctrlY = Math.max(prev.baseY, b.baseY) + 3.5;
+                ctx.quadraticCurveTo(ctrlX, ctrlY, b.x, b.baseY);
+              }
+              ctx.lineTo(state.width, 3);
+              ctx.stroke();
+
+              for (let i = 0; i < garlandBulbs.length; i++) {
+                const b = garlandBulbs[i];
+                const twinkle = 0.55 + 0.45 * Math.sin(state.time * b.twinkleSpeed + b.phase);
+                const swayAngle = b.tilt + Math.sin(state.time * 1.2 + b.phase) * 0.08;
+
+                ctx.save();
+                ctx.translate(b.x, b.baseY);
+                ctx.rotate(swayAngle);
+
+                const glowRadius = 11 + twinkle * 4;
+                const halo = ctx.createRadialGradient(0, 6, 1, 0, 6, glowRadius);
+                halo.addColorStop(0, b.glow);
+                halo.addColorStop(1, 'rgba(255, 247, 248, 0)');
+                ctx.globalAlpha = 0.72 * twinkle;
+                ctx.fillStyle = halo;
+                ctx.beginPath();
+                ctx.arc(0, 6, glowRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.globalAlpha = 0.92;
+                ctx.fillStyle = '#3A252B';
+                ctx.fillRect(-2.4, -0.5, 4.8, 3.2);
+
+                ctx.fillStyle = b.fill;
+                ctx.strokeStyle = 'rgba(58, 37, 43, 0.55)';
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.moveTo(0, 2.2);
+                ctx.bezierCurveTo(4.2, 4.5, 4.2, 9.8, 0, 11.4);
+                ctx.bezierCurveTo(-4.2, 9.8, -4.2, 4.5, 0, 2.2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.globalAlpha = 0.75 * twinkle;
+                ctx.fillStyle = '#FFF7F8';
+                ctx.beginPath();
+                ctx.arc(-1.2, 6.2, 1.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+              }
+
+              ctx.restore();
+            }
+          }
+
+          /**
+           * Рисует фон карточки внутри медальона персонажа.
+           */
+          function drawMedallionCard(r) {
+            const cardGrad = ctx.createLinearGradient(-r, -r, r, r);
+            cardGrad.addColorStop(0, '#FFF7F8');
+            cardGrad.addColorStop(0.55, '#FFE6EC');
+            cardGrad.addColorStop(1, '#ffd4e0');
+            ctx.fillStyle = cardGrad;
+            ctx.fillRect(-r * 1.1, -r * 1.1, r * 2.2, r * 2.2);
+
+            const softGlow = ctx.createRadialGradient(0, -r * 0.12, r * 0.08, 0, 0, r * 1.05);
+            softGlow.addColorStop(0, 'rgba(255, 247, 248, 0.78)');
+            softGlow.addColorStop(1, 'rgba(255, 230, 236, 0)');
+            ctx.fillStyle = softGlow;
+            ctx.fillRect(-r * 1.15, -r * 1.15, r * 2.3, r * 2.3);
+          }
+
+          /**
+           * Вычисляет фазу моргания глаз.
+           */
+          function getBlinkFactor(phaseOffset) {
+            const cycle = (state.time * 0.72 + phaseOffset) % 4.4;
+            if (cycle < 0.14) {
+              return Math.sin((cycle / 0.14) * Math.PI * 0.5);
+            }
+            if (cycle < 0.28) {
+              return Math.cos(((cycle - 0.14) / 0.14) * Math.PI * 0.5);
+            }
+            return 0;
+          }
+
+          /**
+           * Рисует звёздочку для реакции сжатия или новогоднего узора.
+           */
+          function drawFourPointStar(context, cx, cy, outerR) {
+            const innerR = outerR * 0.36;
+            context.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const ang = (i * Math.PI) / 4;
+              const rad = i % 2 === 0 ? outerR : innerR;
+              const px = cx + Math.cos(ang) * rad;
+              const py = cy + Math.sin(ang) * rad;
+              if (i === 0) context.moveTo(px, py);
+              else context.lineTo(px, py);
+            }
+            context.closePath();
+            context.fill();
+          }
+
+          /**
+           * Рисует мини-снежинку для новогоднего узора на одежде.
+           */
+          function drawMiniSnowflake(context, cx, cy, armLen) {
+            context.save();
+            context.translate(cx, cy);
+            context.beginPath();
+            for (let i = 0; i < 3; i++) {
+              const ang = (i * Math.PI) / 3;
+              const dx = Math.cos(ang) * armLen;
+              const dy = Math.sin(ang) * armLen;
+              context.moveTo(-dx, -dy);
+              context.lineTo(dx, dy);
+            }
+            context.stroke();
+            context.restore();
+          }
+
+          /**
+           * Рисует мини-ёлочку в скандинавско-новогоднем стиле.
+           */
+          function drawMiniPineTree(context, cx, cy, h, w) {
+            context.save();
+            context.translate(cx, cy);
+            context.beginPath();
+            context.moveTo(0, -h * 0.55);
+            context.lineTo(w * 0.45, -h * 0.05);
+            context.lineTo(w * 0.22, -h * 0.05);
+            context.lineTo(w * 0.58, h * 0.42);
+            context.lineTo(-w * 0.58, h * 0.42);
+            context.lineTo(-w * 0.22, -h * 0.05);
+            context.lineTo(-w * 0.45, -h * 0.05);
+            context.closePath();
+            context.fill();
+            context.restore();
+          }
+
+          /**
+           * Рисует выразительный глаз с радужкой, бликами, ресницами и реакциями сжатия.
+           */
+          function drawDetailedEye(cx, cy, r, options) {
+            const { irisOuter, irisInner, blink, closedArc, lashes, squishMode, eyeStyle } = options;
+            const ink = '#3A252B';
+            const strokeW = Math.max(2.2, r * 0.036);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (closedArc) {
+              ctx.strokeStyle = ink;
+              ctx.lineWidth = strokeW * 1.05;
+              ctx.beginPath();
+              ctx.arc(0, r * 0.01, r * 0.072, Math.PI * 0.12, Math.PI * 0.88);
+              ctx.stroke();
+              ctx.restore();
+              return;
+            }
+
+            if (squishMode) {
+              ctx.strokeStyle = '#FF6B9D';
+              ctx.fillStyle = '#FF6B9D';
+              ctx.lineWidth = strokeW * 0.95;
+              if (eyeStyle === 'cross') {
+                const c = r * 0.072;
+                ctx.beginPath();
+                ctx.moveTo(-c, -c);
+                ctx.lineTo(c, c);
+                ctx.moveTo(c, -c);
+                ctx.lineTo(-c, c);
+                ctx.stroke();
+              } else {
+                ctx.lineWidth = strokeW * 0.65;
+                drawFourPointStar(ctx, 0, 0, r * 0.115);
+                ctx.stroke();
+              }
+              ctx.restore();
+              return;
+            }
+
+            const openScale = Math.max(0.08, 1 - blink * 0.92);
+            ctx.save();
+            ctx.scale(1, openScale);
+
+            ctx.fillStyle = '#FFF7F8';
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 0.92;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.086, r * 0.102, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.076, r * 0.092, 0, 0, Math.PI * 2);
+            ctx.clip();
+
+            const irisGrad = ctx.createRadialGradient(0, -r * 0.025, r * 0.01, 0, r * 0.01, r * 0.095);
+            irisGrad.addColorStop(0, irisInner);
+            irisGrad.addColorStop(0.75, irisOuter);
+            irisGrad.addColorStop(1, ink);
+            ctx.fillStyle = irisGrad;
+            ctx.fillRect(-r * 0.1, -r * 0.12, r * 0.2, r * 0.24);
+
+            ctx.fillStyle = ink;
+            ctx.beginPath();
+            ctx.arc(0, r * 0.008, r * 0.036, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFF7F8';
+            ctx.beginPath();
+            ctx.arc(-r * 0.028, -r * 0.032, r * 0.026, 0, Math.PI * 2);
+            ctx.arc(r * 0.026, r * 0.028, r * 0.013, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 1.05;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.086, r * 0.102, 0, Math.PI * 1.05, Math.PI * 1.98);
+            ctx.stroke();
+
+            ctx.restore();
+
+            if (lashes) {
+              ctx.strokeStyle = ink;
+              ctx.lineWidth = strokeW * 0.82;
+              ctx.beginPath();
+              ctx.moveTo(r * 0.072, -r * 0.035 * openScale);
+              ctx.lineTo(r * 0.128, -r * 0.068 * openScale - blink * r * 0.02);
+              ctx.moveTo(r * 0.082, -r * 0.005 * openScale);
+              ctx.lineTo(r * 0.132, -r * 0.012 * openScale - blink * r * 0.015);
+              ctx.stroke();
+            }
+
+            ctx.restore();
+          }
+
+          /**
+           * Рисует парня слева в зелёном новогоднем свитере с уютным воротником,
+           * праздничным зимним узором из ёлочек, снежинок и звёздочек в кремовых (#FFF7F8)
+           * и розовых (#FF6B9D) акцентах и тёмной обводкой #3A252B.
+           */
+          function drawBoy(r) {
+            drawMedallionCard(r);
+
+            const hairBase = '#8f3f0e';
+            const hairDark = '#672a07';
+            const hairLight = '#c46320';
+            const skinLight = '#ffd7b3';
+            const skinMid = '#f6be8e';
+            const skinShadow = '#dfa06e';
+
+            const sweaterLight = '#589c78';
+            const sweaterBase = '#3d7c5b';
+            const sweaterShadow = '#295b41';
+            const creamTrim = '#FFF7F8';
+            const festivePink = '#FF6B9D';
+            const festiveBerry = '#d94c7e';
+            const ink = '#3A252B';
+            const strokeW = Math.max(2.9, r * 0.044);
+            const breath = Math.sin(state.time * 3.2 + boy.bobPhase) * r * 0.014;
+            const kissOrFrench = isActionTriggered('kiss') || isActionTriggered('frenchKiss');
+            const patEyes = state.patBlend.boy > 0.35;
+            const sq = boy.squish;
+            const fx = sq.featX * r;
+            const fy = sq.featY * r;
+            const isStarEyes = sq.squishIntensity > 0.55;
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const hairSway = Math.sin(state.time * 2.6 + boy.bobPhase) * 0.025;
+            ctx.save();
+            ctx.translate(0, -r * 0.14 + breath * 0.5);
+            ctx.rotate(hairSway);
+            ctx.fillStyle = hairDark;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.54, r * 0.34);
+            ctx.bezierCurveTo(-r * 0.66, -r * 0.25, -r * 0.52, -r * 0.68, 0, -r * 0.68);
+            ctx.bezierCurveTo(r * 0.52, -r * 0.68, r * 0.66, -r * 0.25, r * 0.54, r * 0.34);
+            ctx.quadraticCurveTo(r * 0.34, r * 0.24, r * 0.28, r * 0.08);
+            ctx.lineTo(-r * 0.28, r * 0.08);
+            ctx.quadraticCurveTo(-r * 0.34, r * 0.24, -r * 0.54, r * 0.34);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(0, r * 0.64 + breath);
+
+            const sweaterGrad = ctx.createLinearGradient(-r * 0.65, -r * 0.18, r * 0.65, r * 0.48);
+            sweaterGrad.addColorStop(0, sweaterLight);
+            sweaterGrad.addColorStop(0.58, sweaterBase);
+            sweaterGrad.addColorStop(1, sweaterShadow);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.66, r * 0.45);
+            ctx.bezierCurveTo(-r * 0.68, r * 0.02, -r * 0.42, -r * 0.14, -r * 0.18, -r * 0.16);
+            ctx.lineTo(r * 0.18, -r * 0.16);
+            ctx.bezierCurveTo(r * 0.42, -r * 0.14, r * 0.68, r * 0.02, r * 0.66, r * 0.45);
+            ctx.closePath();
+
+            ctx.fillStyle = sweaterGrad;
+            ctx.fill();
+            ctx.clip();
+
+            ctx.strokeStyle = creamTrim;
+            ctx.lineWidth = Math.max(1.6, r * 0.024);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.72, r * 0.04);
+            ctx.lineTo(r * 0.72, r * 0.04);
+            ctx.moveTo(-r * 0.72, r * 0.33);
+            ctx.lineTo(r * 0.72, r * 0.33);
+            ctx.stroke();
+
+            ctx.strokeStyle = festivePink;
+            ctx.lineWidth = Math.max(1.4, r * 0.02);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.72, r * 0.085);
+            ctx.lineTo(r * 0.72, r * 0.085);
+            ctx.moveTo(-r * 0.72, r * 0.285);
+            ctx.lineTo(r * 0.72, r * 0.285);
+            ctx.stroke();
+
+            const treePositionsX = [-r * 0.44, -r * 0.22, 0, r * 0.22, r * 0.44];
+            for (let idx = 0; idx < treePositionsX.length; idx++) {
+              const tx = treePositionsX[idx];
+              ctx.fillStyle = idx % 2 === 0 ? festiveBerry : festivePink;
+              drawMiniPineTree(ctx, tx, r * 0.185, r * 0.11, r * 0.11);
+
+              ctx.fillStyle = creamTrim;
+              drawFourPointStar(ctx, tx, r * 0.12, r * 0.022);
+            }
+
+            ctx.strokeStyle = creamTrim;
+            ctx.lineWidth = Math.max(1.2, r * 0.017);
+            drawMiniSnowflake(ctx, -r * 0.54, r * 0.19, r * 0.036);
+            drawMiniSnowflake(ctx, r * 0.54, r * 0.19, r * 0.036);
+
+            // Мягкий блик и тёплая тень на зелёном новогоднем свитере
+            const boySweaterGlow = ctx.createRadialGradient(-r * 0.28, -r * 0.05, r * 0.02, -r * 0.28, r * 0.02, r * 0.32);
+            boySweaterGlow.addColorStop(0, 'rgba(255, 247, 248, 0.25)');
+            boySweaterGlow.addColorStop(1, 'rgba(255, 247, 248, 0)');
+            ctx.fillStyle = boySweaterGlow;
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.28, r * 0.02, r * 0.26, r * 0.15, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(58, 37, 43, 0.14)';
+            ctx.beginPath();
+            ctx.ellipse(0, -r * 0.12, r * 0.34, r * 0.12, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.66, r * 0.45);
+            ctx.bezierCurveTo(-r * 0.68, r * 0.02, -r * 0.42, -r * 0.14, -r * 0.18, -r * 0.16);
+            ctx.lineTo(r * 0.18, -r * 0.16);
+            ctx.bezierCurveTo(r * 0.42, -r * 0.14, r * 0.68, r * 0.02, r * 0.66, r * 0.45);
+            ctx.closePath();
+            ctx.stroke();
+
+            ctx.fillStyle = creamTrim;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 0.9;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.22, -r * 0.17);
+            ctx.quadraticCurveTo(0, r * 0.045, r * 0.22, -r * 0.17);
+            ctx.lineTo(r * 0.16, -r * 0.25);
+            ctx.quadraticCurveTo(0, -r * 0.085, -r * 0.16, -r * 0.25);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = festivePink;
+            ctx.lineWidth = Math.max(1.5, r * 0.022);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.18, -r * 0.155);
+            ctx.quadraticCurveTo(0, r * 0.015, r * 0.18, -r * 0.155);
+            ctx.stroke();
+
+            ctx.strokeStyle = sweaterShadow;
+            ctx.lineWidth = strokeW * 0.68;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.34, r * 0.35);
+            ctx.quadraticCurveTo(-r * 0.28, r * 0.25, -r * 0.36, r * 0.12);
+            ctx.moveTo(r * 0.34, r * 0.35);
+            ctx.quadraticCurveTo(r * 0.28, r * 0.25, r * 0.36, r * 0.12);
+            ctx.stroke();
+
+            ctx.restore();
+
+            const neckGrad = ctx.createLinearGradient(0, r * 0.34, 0, r * 0.58);
+            neckGrad.addColorStop(0, skinShadow);
+            neckGrad.addColorStop(0.55, skinMid);
+            neckGrad.addColorStop(1, skinLight);
+            ctx.fillStyle = neckGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            drawRoundedRectPath(ctx, -r * 0.13, r * 0.34 + breath * 0.6, r * 0.26, r * 0.22, r * 0.08);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(0, r * 0.08 + breath * 0.6);
+            const faceGrad = ctx.createRadialGradient(-r * 0.12, -r * 0.14, r * 0.06, 0, r * 0.05, r * 0.48);
+            faceGrad.addColorStop(0, skinLight);
+            faceGrad.addColorStop(0.68, skinMid);
+            faceGrad.addColorStop(1, skinShadow);
+
+            ctx.fillStyle = faceGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.41, -r * 0.05);
+            ctx.bezierCurveTo(-r * 0.43, r * 0.24, -r * 0.24, r * 0.41, 0, r * 0.42);
+            ctx.bezierCurveTo(r * 0.24, r * 0.41, r * 0.43, r * 0.24, r * 0.41, -r * 0.05);
+            ctx.bezierCurveTo(r * 0.4, -r * 0.34, r * 0.22, -r * 0.42, 0, -r * 0.42);
+            ctx.bezierCurveTo(-r * 0.22, -r * 0.42, -r * 0.4, -r * 0.34, -r * 0.41, -r * 0.05);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(fx, fy);
+
+            const blushAlpha = kissOrFrench || patEyes || sq.squishIntensity > 0.1
+              ? Math.min(0.75, 0.58 + sq.squishIntensity * 0.2)
+              : Math.min(0.45, Math.max(0.14, (state.closeness / 100) * 0.45));
+
+            const blushRadius = r * (0.12 + sq.squishIntensity * 0.035);
+            const blushGradL = ctx.createRadialGradient(-r * 0.26, r * 0.08, r * 0.01, -r * 0.26, r * 0.08, blushRadius);
+            blushGradL.addColorStop(0, `rgba(255, 107, 157, ${blushAlpha})`);
+            blushGradL.addColorStop(1, 'rgba(255, 107, 157, 0)');
+            ctx.fillStyle = blushGradL;
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.26, r * 0.08, blushRadius, r * 0.072, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const blushGradR = ctx.createRadialGradient(r * 0.26, r * 0.08, r * 0.01, r * 0.26, r * 0.08, blushRadius);
+            blushGradR.addColorStop(0, `rgba(255, 107, 157, ${blushAlpha})`);
+            blushGradR.addColorStop(1, 'rgba(255, 107, 157, 0)');
+            ctx.fillStyle = blushGradR;
+            ctx.beginPath();
+            ctx.ellipse(r * 0.26, r * 0.08, blushRadius, r * 0.072, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const browLift = kissOrFrench || patEyes
+              ? -r * 0.018
+              : -Math.min(1, state.closeness / 100) * r * 0.01 - sq.squishIntensity * r * 0.02;
+            ctx.strokeStyle = hairDark;
+            ctx.lineWidth = strokeW * 0.88;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.26, -r * 0.14 + browLift);
+            ctx.quadraticCurveTo(-r * 0.17, -r * 0.19 + browLift, -r * 0.08, -r * 0.145 + browLift);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(r * 0.08, -r * 0.145 + browLift);
+            ctx.quadraticCurveTo(r * 0.17, -r * 0.19 + browLift, r * 0.26, -r * 0.14 + browLift);
+            ctx.stroke();
+
+            const blink = getBlinkFactor(boy.blinkPhase);
+            drawDetailedEye(-r * 0.17, -r * 0.03, r, {
+              irisOuter: '#472518',
+              irisInner: '#8a4c2d',
+              blink,
+              closedArc: kissOrFrench || patEyes,
+              lashes: false,
+              squishMode: !kissOrFrench && !patEyes && isStarEyes,
+              eyeStyle: sq.eyeStyle
+            });
+            drawDetailedEye(r * 0.17, -r * 0.03, r, {
+              irisOuter: '#472518',
+              irisInner: '#8a4c2d',
+              blink,
+              closedArc: kissOrFrench || patEyes,
+              lashes: false,
+              squishMode: !kissOrFrench && !patEyes && isStarEyes,
+              eyeStyle: sq.eyeStyle
+            });
+
+            ctx.strokeStyle = skinShadow;
+            ctx.lineWidth = strokeW * 0.68;
+            ctx.beginPath();
+            ctx.moveTo(r * 0.01, -r * 0.01);
+            ctx.lineTo(-r * 0.025, r * 0.085);
+            ctx.quadraticCurveTo(r * 0.015, r * 0.11, r * 0.048, r * 0.09);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 247, 248, 0.72)';
+            ctx.beginPath();
+            ctx.arc(-r * 0.005, r * 0.065, r * 0.018, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 0.88;
+            if (kissOrFrench) {
+              const lipPulse = 1 + Math.sin(state.time * 6.2) * 0.14;
+              ctx.fillStyle = '#FF6B9D';
+              ctx.beginPath();
+              ctx.ellipse(r * 0.03, r * 0.175, r * 0.082 * lipPulse, r * 0.052 * lipPulse, -0.06, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            } else if (sq.squishIntensity > 0.25) {
+              const oScale = 0.7 + sq.squishIntensity * 0.55;
+              ctx.fillStyle = '#FF6B9D';
+              ctx.beginPath();
+              ctx.ellipse(0, r * 0.185, r * 0.075 * oScale, r * 0.065 * oScale, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.moveTo(-r * 0.14, r * 0.165);
+              ctx.quadraticCurveTo(-r * 0.07, r * 0.25, 0, r * 0.18);
+              ctx.quadraticCurveTo(r * 0.07, r * 0.25, r * 0.14, r * 0.165);
+              ctx.stroke();
+            }
+
+            ctx.restore();
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(0, breath * 0.55);
+            ctx.rotate(hairSway * 0.7);
+
+            const boyHairGrad = ctx.createLinearGradient(-r * 0.45, -r * 0.65, r * 0.45, -r * 0.05);
+            boyHairGrad.addColorStop(0, hairLight);
+            boyHairGrad.addColorStop(0.55, hairBase);
+            boyHairGrad.addColorStop(1, hairDark);
+
+            ctx.fillStyle = boyHairGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.54, r * 0.08);
+            ctx.quadraticCurveTo(-r * 0.44, -r * 0.02, -r * 0.34, -r * 0.06);
+            ctx.lineTo(-r * 0.24, -r * 0.21);
+            ctx.lineTo(-r * 0.05, -r * 0.09);
+            ctx.lineTo(r * 0.03, -r * 0.25);
+            ctx.lineTo(r * 0.24, -r * 0.11);
+            ctx.lineTo(r * 0.45, -r * 0.16);
+            ctx.bezierCurveTo(r * 0.57, -r * 0.48, r * 0.22, -r * 0.74, -r * 0.16, -r * 0.64);
+            ctx.bezierCurveTo(-r * 0.49, -r * 0.54, -r * 0.58, -r * 0.22, -r * 0.54, r * 0.08);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = hairDark;
+            ctx.lineWidth = strokeW * 0.62;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.24, -r * 0.21);
+            ctx.quadraticCurveTo(-r * 0.21, -r * 0.11, -r * 0.18, -r * 0.06);
+            ctx.moveTo(r * 0.03, -r * 0.25);
+            ctx.quadraticCurveTo(r * 0.02, -r * 0.13, r * 0.05, -r * 0.08);
+            ctx.moveTo(r * 0.24, -r * 0.11);
+            ctx.quadraticCurveTo(r * 0.29, -r * 0.01, r * 0.34, r * 0.08);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 214, 178, 0.52)';
+            ctx.lineWidth = strokeW * 0.68;
+            ctx.beginPath();
+            ctx.arc(-r * 0.02, -r * 0.44, r * 0.28, Math.PI * 1.18, Math.PI * 1.76);
+            ctx.stroke();
+
+            ctx.restore();
+
+            const dropOffset = Math.sin(state.time * 3.8 + boy.bobPhase) * r * 0.032;
+            ctx.save();
+            ctx.translate(r * 0.46, -r * 0.5 + breath * 0.5);
+
+            const heartGrad = ctx.createRadialGradient(-r * 0.08, -r * 0.08, r * 0.02, 0, r * 0.04, r * 0.28);
+            heartGrad.addColorStop(0, '#ff85b0');
+            heartGrad.addColorStop(0.65, '#FF6B9D');
+            heartGrad.addColorStop(1, '#d8477b');
+
+            ctx.fillStyle = heartGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 0.68;
+            traceHeartPath(ctx, 0, 0, r * 0.44);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#FF6B9D';
+            drawRoundedRectPath(ctx, r * 0.055, r * 0.11, r * 0.062, r * 0.22 + dropOffset * 0.4, r * 0.031);
+            ctx.fill();
+            drawRoundedRectPath(ctx, r * 0.145, r * 0.09, r * 0.052, r * 0.15, r * 0.026);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(r * 0.172, r * 0.34 + dropOffset, r * 0.046, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255, 247, 248, 0.72)';
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.095, -r * 0.06, r * 0.072, r * 0.054, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+          }
+
+          /**
+           * Рисует девушку справа в розовом новогоднем свитере с мягким воротником,
+           * узором из снежинок, ёлочек и сердечек/звёздочек в кремовых и малиново-розовых
+           * оттенках, объёмными тенями и бликами и обводкой #3A252B.
+           */
+          function drawGirl(r) {
+            drawMedallionCard(r);
+
+            const hairBase = '#5a2410';
+            const hairDark = '#3d1508';
+            const hairHighlight = '#964523';
+            const skinLight = '#ffe0c4';
+            const skinMid = '#fad0a8';
+            const skinShadow = '#e3ae82';
+
+            const sweaterHighlight = '#ff9ec0';
+            const sweaterBase = '#FF6B9D';
+            const sweaterShadow = '#c93c70';
+            const berryAccent = '#b5295d';
+            const creamAccent = '#FFF7F8';
+            const ink = '#3A252B';
+            const strokeW = Math.max(2.9, r * 0.044);
+            const breath = Math.sin(state.time * 3.2 + girl.bobPhase) * r * 0.014;
+            const hairWave = Math.sin(state.time * 2.5 + girl.bobPhase) * 0.03;
+            const kissOrFrench = isActionTriggered('kiss') || isActionTriggered('frenchKiss');
+            const patEyes = state.patBlend.girl > 0.35;
+            const sq = girl.squish;
+            const fx = sq.featX * r;
+            const fy = sq.featY * r;
+            const isStarEyes = sq.squishIntensity > 0.55;
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            ctx.save();
+            ctx.translate(0, -r * 0.06 + breath * 0.45);
+            ctx.rotate(hairWave);
+
+            const backHairGrad = ctx.createLinearGradient(0, -r * 0.65, 0, r * 0.9);
+            backHairGrad.addColorStop(0, hairHighlight);
+            backHairGrad.addColorStop(0.45, hairBase);
+            backHairGrad.addColorStop(1, hairDark);
+
+            ctx.fillStyle = backHairGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.44, -r * 0.35);
+            ctx.bezierCurveTo(-r * 0.62, -r * 0.05, -r * 0.64, r * 0.48, -r * 0.56, r * 0.88);
+            ctx.quadraticCurveTo(-r * 0.38, r * 0.82, -r * 0.26, r * 0.92);
+            ctx.quadraticCurveTo(-r * 0.08, r * 0.8, r * 0.08, r * 0.92);
+            ctx.quadraticCurveTo(r * 0.32, r * 0.8, r * 0.56, r * 0.88);
+            ctx.bezierCurveTo(r * 0.64, r * 0.48, r * 0.62, -r * 0.05, r * 0.44, -r * 0.35);
+            ctx.bezierCurveTo(r * 0.34, -r * 0.68, -r * 0.34, -r * 0.68, -r * 0.44, -r * 0.35);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = hairDark;
+            ctx.lineWidth = strokeW * 0.62;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.38, r * 0.36);
+            ctx.quadraticCurveTo(-r * 0.44, r * 0.62, -r * 0.36, r * 0.84);
+            ctx.moveTo(r * 0.38, r * 0.36);
+            ctx.quadraticCurveTo(r * 0.44, r * 0.62, r * 0.36, r * 0.84);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(0, r * 0.64 + breath);
+
+            const sweaterGrad = ctx.createLinearGradient(-r * 0.62, -r * 0.18, r * 0.62, r * 0.48);
+            sweaterGrad.addColorStop(0, sweaterHighlight);
+            sweaterGrad.addColorStop(0.55, sweaterBase);
+            sweaterGrad.addColorStop(1, sweaterShadow);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.62, r * 0.45);
+            ctx.bezierCurveTo(-r * 0.64, r * 0.04, -r * 0.38, -r * 0.13, -r * 0.17, -r * 0.15);
+            ctx.lineTo(r * 0.17, -r * 0.15);
+            ctx.bezierCurveTo(r * 0.38, -r * 0.13, r * 0.64, r * 0.04, r * 0.62, r * 0.45);
+            ctx.closePath();
+
+            ctx.fillStyle = sweaterGrad;
+            ctx.fill();
+            ctx.clip();
+
+            ctx.strokeStyle = creamAccent;
+            ctx.lineWidth = Math.max(1.5, r * 0.022);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.68, r * 0.045);
+            ctx.lineTo(r * 0.68, r * 0.045);
+            ctx.moveTo(-r * 0.68, r * 0.34);
+            ctx.lineTo(r * 0.68, r * 0.34);
+            ctx.stroke();
+
+            ctx.strokeStyle = berryAccent;
+            ctx.lineWidth = Math.max(1.3, r * 0.019);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.68, r * 0.085);
+            ctx.lineTo(r * 0.68, r * 0.085);
+            ctx.moveTo(-r * 0.68, r * 0.295);
+            ctx.lineTo(r * 0.68, r * 0.295);
+            ctx.stroke();
+
+            const motifX = [-r * 0.38, -r * 0.19, 0, r * 0.19, r * 0.38];
+            for (let idx = 0; idx < motifX.length; idx++) {
+              const mx = motifX[idx];
+              if (idx % 2 === 0) {
+                ctx.fillStyle = berryAccent;
+                drawMiniPineTree(ctx, mx, r * 0.19, r * 0.105, r * 0.105);
+                ctx.fillStyle = creamAccent;
+                drawFourPointStar(ctx, mx, r * 0.125, r * 0.02);
+              } else {
+                ctx.fillStyle = creamAccent;
+                traceHeartPath(ctx, mx, r * 0.19, r * 0.078);
+                ctx.fill();
+              }
+            }
+
+            ctx.strokeStyle = creamAccent;
+            ctx.lineWidth = Math.max(1.2, r * 0.017);
+            drawMiniSnowflake(ctx, -r * 0.51, r * 0.19, r * 0.034);
+            drawMiniSnowflake(ctx, r * 0.51, r * 0.19, r * 0.034);
+
+            const highlightGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.04, r * 0.02, -r * 0.32, r * 0.02, r * 0.34);
+            highlightGrad.addColorStop(0, 'rgba(255, 247, 248, 0.42)');
+            highlightGrad.addColorStop(1, 'rgba(255, 247, 248, 0)');
+            ctx.fillStyle = highlightGrad;
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.32, r * 0.02, r * 0.28, r * 0.16, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(58, 37, 43, 0.15)';
+            ctx.beginPath();
+            ctx.ellipse(0, -r * 0.11, r * 0.32, r * 0.11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.62, r * 0.45);
+            ctx.bezierCurveTo(-r * 0.64, r * 0.04, -r * 0.38, -r * 0.13, -r * 0.17, -r * 0.15);
+            ctx.lineTo(r * 0.17, -r * 0.15);
+            ctx.bezierCurveTo(r * 0.38, -r * 0.13, r * 0.64, r * 0.04, r * 0.62, r * 0.45);
+            ctx.closePath();
+            ctx.stroke();
+
+            ctx.fillStyle = creamAccent;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 0.9;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.2, -r * 0.16);
+            ctx.quadraticCurveTo(0, r * 0.05, r * 0.2, -r * 0.16);
+            ctx.lineTo(r * 0.14, -r * 0.235);
+            ctx.quadraticCurveTo(0, -r * 0.075, -r * 0.14, -r * 0.235);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = berryAccent;
+            traceHeartPath(ctx, 0, r * 0.035, r * 0.056);
+            ctx.fill();
+
+            ctx.strokeStyle = sweaterShadow;
+            ctx.lineWidth = strokeW * 0.65;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.32, r * 0.36);
+            ctx.quadraticCurveTo(-r * 0.26, r * 0.24, -r * 0.34, r * 0.12);
+            ctx.moveTo(r * 0.32, r * 0.36);
+            ctx.quadraticCurveTo(r * 0.26, r * 0.24, r * 0.34, r * 0.12);
+            ctx.stroke();
+
+            ctx.restore();
+
+            const neckGrad = ctx.createLinearGradient(0, r * 0.34, 0, r * 0.58);
+            neckGrad.addColorStop(0, skinShadow);
+            neckGrad.addColorStop(0.55, skinMid);
+            neckGrad.addColorStop(1, skinLight);
+            ctx.fillStyle = neckGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            drawRoundedRectPath(ctx, -r * 0.12, r * 0.34 + breath * 0.6, r * 0.24, r * 0.22, r * 0.08);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(0, r * 0.08 + breath * 0.6);
+            const faceGrad = ctx.createRadialGradient(-r * 0.1, -r * 0.14, r * 0.06, 0, r * 0.05, r * 0.46);
+            faceGrad.addColorStop(0, skinLight);
+            faceGrad.addColorStop(0.68, skinMid);
+            faceGrad.addColorStop(1, skinShadow);
+
+            ctx.fillStyle = faceGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.39, -r * 0.05);
+            ctx.bezierCurveTo(-r * 0.41, r * 0.24, -r * 0.23, r * 0.4, 0, r * 0.41);
+            ctx.bezierCurveTo(r * 0.23, r * 0.4, r * 0.41, r * 0.24, r * 0.39, -r * 0.05);
+            ctx.bezierCurveTo(r * 0.38, -r * 0.34, r * 0.21, -r * 0.41, 0, -r * 0.41);
+            ctx.bezierCurveTo(-r * 0.21, -r * 0.41, -r * 0.38, -r * 0.34, -r * 0.39, -r * 0.05);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(fx, fy);
+
+            const blushAlpha = kissOrFrench || patEyes || sq.squishIntensity > 0.1
+              ? Math.min(0.78, 0.62 + sq.squishIntensity * 0.2)
+              : Math.min(0.52, Math.max(0.18, (state.closeness / 100) * 0.52));
+
+            const blushRadius = r * (0.125 + sq.squishIntensity * 0.035);
+            const blushGradL = ctx.createRadialGradient(-r * 0.25, r * 0.08, r * 0.01, -r * 0.25, r * 0.08, blushRadius);
+            blushGradL.addColorStop(0, `rgba(255, 107, 157, ${blushAlpha})`);
+            blushGradL.addColorStop(1, 'rgba(255, 107, 157, 0)');
+            ctx.fillStyle = blushGradL;
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.25, r * 0.08, blushRadius, r * 0.072, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const blushGradR = ctx.createRadialGradient(r * 0.25, r * 0.08, r * 0.01, r * 0.25, r * 0.08, blushRadius);
+            blushGradR.addColorStop(0, `rgba(255, 107, 157, ${blushAlpha})`);
+            blushGradR.addColorStop(1, 'rgba(255, 107, 157, 0)');
+            ctx.fillStyle = blushGradR;
+            ctx.beginPath();
+            ctx.ellipse(r * 0.25, r * 0.08, blushRadius, r * 0.072, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const browLift = kissOrFrench || patEyes
+              ? -r * 0.018
+              : -Math.min(1, state.closeness / 100) * r * 0.01 - sq.squishIntensity * r * 0.02;
+            ctx.strokeStyle = hairDark;
+            ctx.lineWidth = strokeW * 0.78;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.25, -r * 0.145 + browLift);
+            ctx.quadraticCurveTo(-r * 0.17, -r * 0.195 + browLift, -r * 0.085, -r * 0.15 + browLift);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(r * 0.085, -r * 0.15 + browLift);
+            ctx.quadraticCurveTo(r * 0.17, -r * 0.195 + browLift, r * 0.25, -r * 0.145 + browLift);
+            ctx.stroke();
+
+            const blink = getBlinkFactor(girl.blinkPhase);
+            drawDetailedEye(-r * 0.17, -r * 0.025, r, {
+              irisOuter: '#4a2538',
+              irisInner: '#9e4b6c',
+              blink,
+              closedArc: kissOrFrench || patEyes,
+              lashes: true,
+              squishMode: !kissOrFrench && !patEyes && isStarEyes,
+              eyeStyle: sq.eyeStyle
+            });
+            drawDetailedEye(r * 0.17, -r * 0.025, r, {
+              irisOuter: '#4a2538',
+              irisInner: '#9e4b6c',
+              blink,
+              closedArc: kissOrFrench || patEyes,
+              lashes: true,
+              squishMode: !kissOrFrench && !patEyes && isStarEyes,
+              eyeStyle: sq.eyeStyle
+            });
+
+            ctx.strokeStyle = skinShadow;
+            ctx.lineWidth = strokeW * 0.62;
+            ctx.beginPath();
+            ctx.moveTo(0.01 * r, -0.008 * r);
+            ctx.lineTo(-0.018 * r, 0.08 * r);
+            ctx.quadraticCurveTo(0.012 * r, 0.1 * r, 0.038 * r, 0.085 * r);
+            ctx.stroke();
+
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW * 0.85;
+            if (kissOrFrench) {
+              const lipPulse = 1 + Math.sin(state.time * 6.2) * 0.14;
+              ctx.fillStyle = '#FF6B9D';
+              ctx.beginPath();
+              ctx.ellipse(-r * 0.03, r * 0.175, r * 0.078 * lipPulse, r * 0.048 * lipPulse, 0.06, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            } else if (sq.squishIntensity > 0.25) {
+              const oScale = 0.72 + sq.squishIntensity * 0.55;
+              ctx.fillStyle = '#FF6B9D';
+              ctx.beginPath();
+              ctx.ellipse(0, r * 0.185, r * 0.072 * oScale, r * 0.062 * oScale, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = '#FF6B9D';
+              ctx.beginPath();
+              ctx.moveTo(-r * 0.085, r * 0.165);
+              ctx.quadraticCurveTo(0, r * 0.235, r * 0.085, r * 0.165);
+              ctx.quadraticCurveTo(0, r * 0.185, -r * 0.085, r * 0.165);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+
+            ctx.restore();
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(0, breath * 0.55);
+            ctx.rotate(hairWave * 0.75);
+
+            const bangsGrad = ctx.createLinearGradient(0, -r * 0.64, 0, r * 0.06);
+            bangsGrad.addColorStop(0, hairHighlight);
+            bangsGrad.addColorStop(0.6, hairBase);
+            bangsGrad.addColorStop(1, hairDark);
+
+            ctx.fillStyle = bangsGrad;
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = strokeW;
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.44, -r * 0.34);
+            ctx.bezierCurveTo(-r * 0.32, -r * 0.68, r * 0.32, -r * 0.68, r * 0.44, -r * 0.34);
+            ctx.quadraticCurveTo(r * 0.45, r * 0.02, r * 0.34, r * 0.16);
+            ctx.quadraticCurveTo(r * 0.26, -r * 0.08, r * 0.12, -r * 0.16);
+            ctx.quadraticCurveTo(-r * 0.05, -r * 0.02, -r * 0.22, -r * 0.16);
+            ctx.quadraticCurveTo(-r * 0.34, r * 0.02, -r * 0.42, r * 0.12);
+            ctx.quadraticCurveTo(-r * 0.46, -r * 0.08, -r * 0.44, -r * 0.34);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 230, 236, 0.52)';
+            ctx.lineWidth = strokeW * 0.65;
+            ctx.beginPath();
+            ctx.arc(0, -r * 0.42, r * 0.27, Math.PI * 1.2, Math.PI * 1.8);
+            ctx.stroke();
+
+            ctx.restore();
+          }
+
+          /**
+           * Рисует медальон персонажа и чёткое, контрастное, плавно появляющееся и уходящее
+           * (fade-in и fade-out) речевое облако.
+           */
+          function drawCharacter(charObj, drawFn) {
+            ctx.save();
+            ctx.translate(charObj.x, charObj.y);
+            ctx.rotate(charObj.tilt);
+            ctx.scale(charObj.scaleX, charObj.scaleY);
+
+            const r = charObj.radius;
+            const isSquished = charObj.squish.squishIntensity > 0.12 || state.grabbedChar === charObj.id;
+
+            const haloGrad = ctx.createRadialGradient(0, 0, r * 0.85, 0, 0, r * 1.24);
+            haloGrad.addColorStop(0, state.isCloseEnough || isSquished ? 'rgba(255, 107, 157, 0.44)' : 'rgba(255, 107, 157, 0.2)');
+            haloGrad.addColorStop(1, 'rgba(255, 107, 157, 0)');
+            ctx.fillStyle = haloGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.clip();
+
+            drawFn(r);
+
+            const rimGrad = ctx.createLinearGradient(-r, -r, r, r);
+            rimGrad.addColorStop(0, 'rgba(255, 247, 248, 0.34)');
+            rimGrad.addColorStop(0.5, 'rgba(255, 247, 248, 0)');
+            rimGrad.addColorStop(1, 'rgba(58, 37, 43, 0.14)');
+            ctx.fillStyle = rimGrad;
+            ctx.fillRect(-r, -r, r * 2, r * 2);
+            ctx.restore();
+
+            ctx.strokeStyle = state.isCloseEnough || isSquished ? '#FF6B9D' : 'rgba(255, 107, 157, 0.65)';
+            ctx.lineWidth = Math.max(3, r * 0.048);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.restore();
+
+            const sq = charObj.squish;
+            if (sq.phraseTimer > 0 && sq.phrase) {
+              const dur = Math.max(0.3, sq.phraseDuration || 2.75);
+              const isFrenchPhrase = dur >= 3.1;
+              const elapsed = dur - sq.phraseTimer;
+              const fadeInDur = isFrenchPhrase ? 1.15 : 0.68;
+              const fadeOutDur = isFrenchPhrase ? 1.45 : 0.98;
+              const rawIn = Math.min(1, elapsed / fadeInDur);
+              const rawOut = Math.min(1, sq.phraseTimer / fadeOutDur);
+              const smoothIn = easeInOutCubic(rawIn);
+              const smoothOut = easeInOutCubic(rawOut);
+              const alpha = Math.max(0, Math.min(1, smoothIn * smoothOut));
+              const scale = 0.94 + 0.06 * Math.min(1, smoothIn * 0.75 + smoothOut * 0.25);
+
+              const driftSpeed = isFrenchPhrase ? 1.05 : 1.45;
+              const driftAmp = isFrenchPhrase ? 1.3 : 1.6;
+              const driftY = Math.sin(state.time * driftSpeed + (charObj.id === 'boy' ? 0 : 1.5)) * driftAmp;
+              const driftX = Math.cos(state.time * (driftSpeed * 0.6) + (charObj.id === 'boy' ? 0.5 : 2.1)) * 0.7;
+              const liftOffset = (1 - smoothIn) * (isFrenchPhrase ? 5.5 : 4.5);
+              const py = charObj.y - r * 1.32 - liftOffset + driftY;
+
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.font = '600 12.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';
+              const textW = ctx.measureText(sq.phrase).width;
+              const padX = 11;
+              const boxW = textW + padX * 2;
+              const boxH = 25;
+
+              const minCenterX = 12 + boxW * 0.5;
+              const maxCenterX = Math.max(minCenterX, state.width - 12 - boxW * 0.5);
+              let bx = Math.max(minCenterX, Math.min(maxCenterX, charObj.x + driftX));
+
+              const otherChar = charObj.id === 'boy' ? girl : boy;
+              if (
+                otherChar.squish.phraseTimer > 0 &&
+                otherChar.squish.phrase &&
+                Math.abs(otherChar.y - charObj.y) < r * 1.4 &&
+                Math.abs(otherChar.x - charObj.x) < boxW + 14
+              ) {
+                const pushDir = charObj.x <= otherChar.x ? -1 : 1;
+                bx = Math.max(minCenterX, Math.min(maxCenterX, bx + pushDir * 14));
+              }
+
+              const tailX = Math.max(-boxW * 0.34, Math.min(boxW * 0.34, charObj.x - bx));
+
+              ctx.translate(bx, py);
+              ctx.scale(scale, scale);
+
+              ctx.shadowColor = 'rgba(58, 37, 43, 0.14)';
+              ctx.shadowBlur = 10;
+              ctx.shadowOffsetY = 3;
+
+              ctx.fillStyle = '#FFF7F8';
+              ctx.strokeStyle = charObj.id === 'boy'
+                ? 'rgba(255, 107, 157, 0.65)'
+                : 'rgba(232, 74, 128, 0.75)';
+              ctx.lineWidth = 1.4;
+
+              drawRoundedRectPath(ctx, -boxW * 0.5, -boxH * 0.5, boxW, boxH, 12.5);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.shadowColor = 'transparent';
+              ctx.shadowBlur = 0;
+              ctx.shadowOffsetY = 0;
+
+              ctx.fillStyle = '#FFE6EC';
+              ctx.beginPath();
+              ctx.moveTo(tailX - 4.2, boxH * 0.5 - 0.5);
+              ctx.lineTo(tailX, boxH * 0.5 + 4.4);
+              ctx.lineTo(tailX + 4.2, boxH * 0.5 - 0.5);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = '#3A252B';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(sq.phrase, 0, 0.5);
+              ctx.restore();
+            }
+          }
+
+          /**
+           * Рисует аккуратную руку для поочерёдного поглаживания по голове.
+           */
+          function drawSoftHand(hx, hy, angle, scale) {
+            ctx.save();
+            ctx.translate(hx, hy);
+            ctx.rotate(angle);
+            ctx.scale(scale, scale);
+
+            const ink = '#3A252B';
+            ctx.fillStyle = '#ffe0c4';
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 15, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            for (let i = -1; i <= 1; i++) {
+              drawRoundedRectPath(ctx, -8 + i * 6.5, -14 - Math.abs(i) * 1.2, 6.2, 10, 3.1);
+              ctx.fill();
+              ctx.stroke();
+            }
+
+            ctx.restore();
+          }
+
+          /**
+           * Рисует эффекты поцелуев, французского поцелуя и плавно передаваемого поглаживания по голове.
+           */
+          function drawActionEffects() {
+            if (!state.isCloseEnough) return;
+
+            const midX = (boy.x + girl.x) * 0.5;
+            const midY = (boy.y + girl.y) * 0.5;
+            const r = boy.radius;
+
+            const kissActive = isActionTriggered('kiss');
+            const frenchActive = isActionTriggered('frenchKiss');
+
+            if (frenchActive) {
+              ctx.save();
+              const pulse = 1 + Math.sin(state.time * 7.5) * 0.08;
+              const intenseGlow = ctx.createRadialGradient(midX, midY, 8, midX, midY, r * 1.95 * pulse);
+              intenseGlow.addColorStop(0, 'rgba(255, 107, 157, 0.42)');
+              intenseGlow.addColorStop(0.6, 'rgba(255, 107, 157, 0.16)');
+              intenseGlow.addColorStop(1, 'rgba(255, 107, 157, 0)');
+              ctx.fillStyle = intenseGlow;
+              ctx.beginPath();
+              ctx.arc(midX, midY, r * 1.95 * pulse, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.strokeStyle = 'rgba(255, 107, 157, 0.55)';
+              ctx.lineWidth = 3.5;
+              ctx.beginPath();
+              ctx.arc(midX, midY, r * 1.48 * pulse, -Math.PI * 0.82, -Math.PI * 0.18);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            if (kissActive) {
+              ctx.save();
+              const pulse = 1 + Math.sin(state.time * 5.2) * 0.04;
+              ctx.strokeStyle = 'rgba(255, 107, 157, 0.55)';
+              ctx.lineWidth = 4;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(midX, midY, r * 1.35 * pulse, -Math.PI * 0.72, -Math.PI * 0.28);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            const boyWeight = easeInOutCubic(state.patBlend.boy);
+            const girlWeight = easeInOutCubic(state.patBlend.girl);
+
+            if (girlWeight > 0.02) {
+              const strokePhase = state.time * 2.15;
+              const liftEase = 0.78 + 0.22 * girlWeight;
+              const handScale = Math.max(0.75, r / 78) * (0.85 + 0.15 * girlWeight);
+              const hx = girl.x - r * 0.08 + Math.sin(strokePhase) * (r * 0.22) * girlWeight;
+              const hy = girl.y - r * (0.9 + 0.15 * liftEase) - Math.abs(Math.cos(strokePhase)) * (r * 0.04) * girlWeight;
+
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, Math.min(1, girlWeight));
+
+              ctx.strokeStyle = 'rgba(255, 107, 157, 0.45)';
+              ctx.lineWidth = 3.0;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(girl.x, girl.y - r * 0.15, r * 1.18, -Math.PI * 0.78, -Math.PI * 0.22);
+              ctx.stroke();
+
+              drawSoftHand(hx, hy, 0.16 + Math.cos(strokePhase) * 0.1 * girlWeight, handScale);
+
+              ctx.fillStyle = '#FF6B9D';
+              traceHeartPath(ctx, girl.x, girl.y - r * 1.34 + Math.sin(state.time * 2.1) * 3.0, 14.5);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            if (boyWeight > 0.02) {
+              const strokePhase = state.time * 2.15;
+              const liftEase = 0.78 + 0.22 * boyWeight;
+              const handScale = Math.max(0.75, r / 78) * (0.85 + 0.15 * boyWeight);
+              const hx = boy.x + r * 0.08 + Math.sin(strokePhase) * (r * 0.22) * boyWeight;
+              const hy = boy.y - r * (0.9 + 0.15 * liftEase) - Math.abs(Math.cos(strokePhase)) * (r * 0.04) * boyWeight;
+
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, Math.min(1, boyWeight));
+
+              ctx.strokeStyle = 'rgba(255, 107, 157, 0.45)';
+              ctx.lineWidth = 3.0;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(boy.x, boy.y - r * 0.15, r * 1.18, -Math.PI * 0.78, -Math.PI * 0.22);
+              ctx.stroke();
+
+              drawSoftHand(hx, hy, -0.16 + Math.cos(strokePhase) * 0.1 * boyWeight, handScale);
+
+              ctx.fillStyle = '#FF6B9D';
+              traceHeartPath(ctx, boy.x, boy.y - r * 1.34 + Math.sin(state.time * 2.1) * 3.0, 14.5);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          /**
+           * Рисует плавающие сердечки и звёздочки.
+           */
+          function drawParticles() {
+            for (const h of hearts) {
+              const p = h.life / h.maxLife;
+              const alpha = p < 0.15 ? p / 0.15 : Math.max(0, 1 - (p - 0.15) / 0.85);
+              const pulse = 1 + Math.sin(state.time * 7 + h.phase) * 0.07;
+
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.translate(h.x, h.y);
+              ctx.rotate(h.rot);
+              ctx.scale(pulse, pulse);
+
+              ctx.fillStyle = h.color;
+              traceHeartPath(ctx, 0, 0, h.size);
+              ctx.fill();
+
+              ctx.fillStyle = 'rgba(255, 247, 248, 0.65)';
+              ctx.beginPath();
+              ctx.ellipse(-h.size * 0.17, -h.size * 0.13, h.size * 0.1, h.size * 0.055, -0.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            for (const s of sparkles) {
+              const p = s.life / s.maxLife;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, 1 - p);
+              ctx.translate(s.x, s.y);
+              ctx.fillStyle = s.color;
+
+              const sr = s.r;
+              ctx.beginPath();
+              ctx.moveTo(0, -sr * 1.45);
+              ctx.quadraticCurveTo(0, 0, sr * 1.45, 0);
+              ctx.quadraticCurveTo(0, 0, 0, sr * 1.45);
+              ctx.quadraticCurveTo(0, 0, -sr * 1.45, 0);
+              ctx.quadraticCurveTo(0, 0, 0, -sr * 1.45);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          /**
+           * Отрисовывает кадр внутри защищённого try/catch блока.
+           */
+          function renderFrame() {
+            try {
+              if (canvas.width < 1 || canvas.height < 1) {
+                resizeCanvas();
+              }
+              ctx.save();
+              ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+              drawBackground();
+              drawParticles();
+              drawCharacter(boy, drawBoy);
+              drawCharacter(girl, drawGirl);
+              drawActionEffects();
+              ctx.restore();
+              clearRenderError();
+            } catch (err) {
+              showRenderError(err);
+              try {
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.fillStyle = '#FFF7F8';
+                ctx.fillRect(0, 0, canvas.width || 320, canvas.height || 240);
+              } catch (_) {}
+            }
+          }
+
+          /**
+           * Защищённый цикл requestAnimationFrame с ограничением dt и сбросом при смене видимости вкладки.
+           */
+          function tick(timestamp) {
+            try {
+              const now = typeof timestamp === 'number' && Number.isFinite(timestamp)
+                ? timestamp
+                : performance.now();
+
+              if (!state.lastTimestamp) {
+                state.lastTimestamp = now;
+              }
+
+              const rawDt = (now - state.lastTimestamp) / 1000;
+              state.lastTimestamp = now;
+
+              if (document.hidden) {
+                state.rafId = window.requestAnimationFrame(tick);
+                return;
+              }
+
+              const dt = rawDt > 0.45
+                ? 0.016
+                : Math.max(0, Math.min(0.05, Number.isFinite(rawDt) ? rawDt : 0.016));
+
+              const vv = window.visualViewport;
+              const refW = vv && vv.width ? vv.width : (window.innerWidth || state.width);
+              const refH = vv && vv.height ? vv.height : (window.innerHeight || state.height);
+              const expectedW = Math.max(1, Math.floor(refW * state.dpr));
+              const expectedH = Math.max(1, Math.floor(refH * state.dpr));
+              if (canvas.width !== expectedW || canvas.height !== expectedH || canvas.width < 1 || canvas.height < 1) {
+                resizeCanvas();
+              }
+
+              update(dt);
+              renderFrame();
+            } catch (err) {
+              showRenderError(err);
+              renderFrame();
+            }
+            state.rafId = window.requestAnimationFrame(tick);
+          }
+
+          document.addEventListener('visibilitychange', () => {
+            state.lastTimestamp = performance.now();
+            if (!document.hidden) {
+              resizeCanvas();
+              renderFrame();
+            }
+          });
+
+          window.addEventListener('pageshow', (event) => {
+            state.lastTimestamp = performance.now();
+            resizeCanvas();
+            renderFrame();
+            if (event && event.persisted && !state.rafId) {
+              state.rafId = window.requestAnimationFrame(tick);
+            }
+          });
+
+          window.addEventListener('orientationchange', () => {
+            window.setTimeout(() => {
+              resizeCanvas();
+              renderFrame();
+            }, 140);
+          });
+
+          if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => {
+              resizeCanvas();
+              renderFrame();
+            });
+          }
+
+          if (togglePanelBtn) {
+            togglePanelBtn.addEventListener('click', () => {
+              state.panelCollapsed = !state.panelCollapsed;
+              syncPanelState();
+            });
+          }
+
+          if (openGiftBtn) {
+            openGiftBtn.addEventListener('click', openGiftOverlay);
+          }
+
+          if (reopenGiftBtn) {
+            reopenGiftBtn.addEventListener('click', reopenGiftOverlay);
+          }
+
+          modeButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const nextMode = btn.getAttribute('data-mode');
+              if (!nextMode || (nextMode !== 'closeness' && nextMode !== 'squish')) return;
+              state.mode = nextMode;
+              state.pointerDown = false;
+              state.grabbedChar = null;
+              canvas.classList.remove('grabbing');
+
+              if (nextMode === 'squish') {
+                if (typeof boy.squish.freeX !== 'number' || typeof boy.squish.freeY !== 'number') {
+                  boy.squish.freeX = boy.x;
+                  boy.squish.freeY = boy.y;
+                }
+                if (typeof girl.squish.freeX !== 'number' || typeof girl.squish.freeY !== 'number') {
+                  girl.squish.freeX = girl.x;
+                  girl.squish.freeY = girl.y;
+                }
+                boy.squish.vx = 0;
+                boy.squish.vy = 0;
+                girl.squish.vx = 0;
+                girl.squish.vy = 0;
+                showToast('🤏 Режим: Жамкать лица');
+              } else {
+                state.isCloseEnough = state.closeness >= CLOSENESS_THRESHOLD;
+                showToast('💞 Режим: Сближение');
+              }
+
+              computePositions();
+              syncUI();
+            });
+          });
+
+          if (decorToggleBtn) {
+            decorToggleBtn.addEventListener('click', () => {
+              state.decorEnabled = !state.decorEnabled;
+              syncUI();
+              showToast(state.decorEnabled ? '❄️🎄 Декор включён' : '🌸 Чистый фон');
+            });
+          }
+
+          actionButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const key = btn.getAttribute('data-action');
+              if (!key || !(key in state.actions)) return;
+              state.actions[key] = !state.actions[key];
+              syncUI();
+
+              const label = ACTION_LABELS[key] || key;
+              showToast(state.actions[key] ? `Включено: ${label}` : `Выключено: ${label}`);
+
+              if (state.isCloseEnough && state.actions[key]) {
+                emitBurst((boy.x + girl.x) * 0.5, (boy.y + girl.y) * 0.5 - boy.radius * 0.2);
+              }
+            });
+          });
+
+          if (closenessSlider) {
+            closenessSlider.addEventListener('input', (e) => {
+              const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+              state.targetCloseness = val;
+              state.closeness = val;
+              state.isCloseEnough = state.mode === 'closeness' && val >= CLOSENESS_THRESHOLD;
+              syncUI();
+            });
+          }
+
+          if (heartsSlider) {
+            heartsSlider.addEventListener('input', (e) => {
+              const val = Math.max(0, Math.min(120, Math.round(Number(e.target.value) || 0)));
+              state.maxHearts = val;
+              while (hearts.length > state.maxHearts) {
+                hearts.shift();
+              }
+              syncUI();
+            });
+          }
+
+          if (speedSlider) {
+            speedSlider.addEventListener('input', (e) => {
+              const val = Math.max(0.4, Math.min(5.0, Number(e.target.value) || 1.5));
+              state.spawnSpeed = Number(val.toFixed(1));
+              syncUI();
+            });
+          }
+
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              state.targetCloseness = 0;
+              state.closeness = 0;
+              state.isCloseEnough = false;
+              state.wasCloseEnough = false;
+              state.grabbedChar = null;
+              state.patBlend.boy = 0;
+              state.patBlend.girl = 0;
+              state.patBlend.activeTarget = null;
+              state.patBlend.switchPauseTimer = 0;
+              canvas.classList.remove('grabbing');
+              boy.squish = createSquishPhysics();
+              girl.squish = createSquishPhysics();
+              syncUI();
+              showToast('🔄 Сброшено');
+            });
+          }
+
+          /**
+           * Преобразует координаты указателя или касания в локальные координаты холста.
+           */
+          function getCanvasPoint(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = rect.width > 0 ? state.width / rect.width : 1;
+            const scaleY = rect.height > 0 ? state.height / rect.height : 1;
+            return {
+              x: (clientX - rect.left) * scaleX,
+              y: (clientY - rect.top) * scaleY
+            };
+          }
+
+          /**
+           * Обрабатывает начало нажатия или касания на холсте.
+           */
+          function handlePressStart(clientX, clientY) {
+            if (state.giftOpen || state.giftTransitioning) return;
+            const { x, y } = getCanvasPoint(clientX, clientY);
+            state.pointerDown = true;
+            state.pointerStartX = x;
+            state.pointerStartY = y;
+            state.pointerMovedDistance = 0;
+            state.lastPointerX = x;
+            state.lastPointerY = y;
+
+            if (state.mode === 'squish') {
+              let targetChar = pickCharacterAt(x, y);
+              if (!targetChar) {
+                const dBoy = Math.hypot(x - boy.x, y - boy.y);
+                const dGirl = Math.hypot(x - girl.x, y - girl.y);
+                targetChar = dBoy <= dGirl ? boy : girl;
+              }
+              if (typeof targetChar.squish.freeX !== 'number') {
+                targetChar.squish.freeX = targetChar.x;
+                targetChar.squish.freeY = targetChar.y;
+              }
+              state.grabOffsetX = targetChar.squish.freeX - x;
+              state.grabOffsetY = targetChar.squish.freeY - y;
+              targetChar.squish.vx = 0;
+              targetChar.squish.vy = 0;
+              state.grabbedChar = targetChar.id;
+              canvas.classList.add('grabbing');
+              applySquishImpulse(targetChar, 0, targetChar.radius * 0.25, true, x, y);
+              syncUI();
+              return;
+            }
+
+            state.targetCloseness = Math.min(100, state.targetCloseness + 18);
+            emitBurst(x, y);
+            syncUI();
+          }
+
+          /**
+           * Обрабатывает движение указателя или пальца при перетаскивании персонажа.
+           */
+          function handlePressMove(clientX, clientY) {
+            if (state.giftOpen || state.giftTransitioning) return;
+            if (state.mode !== 'squish' || !state.grabbedChar) return;
+            const { x, y } = getCanvasPoint(clientX, clientY);
+            const dx = x - state.lastPointerX;
+            const dy = y - state.lastPointerY;
+            state.pointerMovedDistance += Math.hypot(x - state.lastPointerX, y - state.lastPointerY);
+            state.lastPointerX = x;
+            state.lastPointerY = y;
+
+            const charObj = state.grabbedChar === 'boy' ? boy : girl;
+            const prevX = typeof charObj.squish.freeX === 'number' ? charObj.squish.freeX : charObj.x;
+            const prevY = typeof charObj.squish.freeY === 'number' ? charObj.squish.freeY : charObj.y;
+            const nextX = x + state.grabOffsetX;
+            const nextY = y + state.grabOffsetY;
+
+            charObj.squish.freeX = nextX;
+            charObj.squish.freeY = nextY;
+            clampFreePosition(charObj);
+
+            const actualDx = charObj.squish.freeX - prevX;
+            const actualDy = charObj.squish.freeY - prevY;
+            charObj.squish.vx = actualDx * 32;
+            charObj.squish.vy = actualDy * 32;
+
+            applySquishImpulse(charObj, dx, dy, false, x, y);
+            syncUI();
+          }
+
+          /**
+           * Завершает перетаскивание или обрабатывает быстрый клик/тап.
+           */
+          function releasePointer() {
+            state.pointerDown = false;
+            if (state.grabbedChar) {
+              const charObj = state.grabbedChar === 'boy' ? boy : girl;
+              const wasQuickClick = state.pointerMovedDistance < 9;
+              if (wasQuickClick) {
+                applySquishImpulse(
+                  charObj,
+                  (Math.random() - 0.5) * charObj.radius * 0.45,
+                  charObj.radius * 0.35,
+                  true,
+                  state.lastPointerX,
+                  state.lastPointerY
+                );
+              } else {
+                charObj.squish.stretchVx += (Math.random() - 0.5) * 7.5;
+                charObj.squish.stretchVy -= 8.5;
+                charObj.squish.jiggleSkewV += charObj.squish.vx * 0.025;
+              }
+              state.grabbedChar = null;
+              canvas.classList.remove('grabbing');
+              syncUI();
+            }
+          }
+
+          canvas.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'touch') return;
+            handlePressStart(e.clientX, e.clientY);
+          });
+
+          canvas.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'touch') return;
+            handlePressMove(e.clientX, e.clientY);
+          });
+
+          canvas.addEventListener('touchstart', (e) => {
+            if (state.giftOpen || state.giftTransitioning) return;
+            if (!e.touches || e.touches.length === 0) return;
+            if (e.cancelable) e.preventDefault();
+            const touch = e.touches[0];
+            handlePressStart(touch.clientX, touch.clientY);
+          }, { passive: false });
+
+          canvas.addEventListener('touchmove', (e) => {
+            if (state.giftOpen || state.giftTransitioning) return;
+            if (!e.touches || e.touches.length === 0) return;
+            if (e.cancelable) e.preventDefault();
+            const touch = e.touches[0];
+            handlePressMove(touch.clientX, touch.clientY);
+          }, { passive: false });
+
+          canvas.addEventListener('touchend', (e) => {
+            if (e.cancelable) e.preventDefault();
+            releasePointer();
+          }, { passive: false });
+
+          canvas.addEventListener('touchcancel', () => {
+            releasePointer();
+          }, { passive: true });
+
+          canvas.addEventListener('pointerup', releasePointer);
+          canvas.addEventListener('pointercancel', releasePointer);
+          window.addEventListener('pointerup', releasePointer);
+          window.addEventListener('resize', resizeCanvas);
+
+          populateGiftSparkles();
+          resizeCanvas();
+          syncPanelState();
+          syncUI();
+          for (let i = 0; i < Math.min(12, state.maxHearts); i++) {
+            spawnHeart(
+              Math.random() * state.width,
+              state.height * (0.28 + Math.random() * 0.42),
+              false
+            );
+          }
+          renderFrame();
+          state.rafId = window.requestAnimationFrame(tick);
+        } catch (err) {
+          showRenderError(err);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initGame, { once: true });
+      } else {
+        initGame();
+      }
+    })();
+  </script>
+</body>
+</html>
